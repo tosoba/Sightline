@@ -99,11 +99,10 @@ final class ARCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDeleg
 
     func stop() {
         Self.log.info("stop requested: session \(self.session.isRunning ? "running" : "idle", privacy: .public)")
-        // Stop synchronously on the session queue so the camera hardware is fully released before
-        // this method returns. This is critical on app background / termination: an async dispatch
-        // may never execute, leaving the AVCaptureSession attached to the camera device and
-        // corrupting the hardware pipeline device-wide (black / green frames in other apps).
-        sessionQueue.sync { [session] in
+        // Do not block @MainActor waiting for the session queue. The deinit safety net still stops a
+        // session that dies before this block runs, which is what protects the shared camera
+        // hardware on app termination.
+        sessionQueue.async { [session] in
             guard session.isRunning else { return }
             session.stopRunning()
             Self.log.info("capture session stopped")

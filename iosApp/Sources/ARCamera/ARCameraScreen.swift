@@ -20,23 +20,10 @@ struct ARCameraMetalView: UIViewRepresentable {
     }
 }
 
-/// One value-type snapshot of everything the AR camera model reacts to. A single `.onChange` of
-/// this value replaces the per-field modifier chain while preserving each side effect.
-private struct ARCameraInput: Equatable {
-    let viewport: CGSize
-    let safeAreaInsets: EdgeInsets
-    let overlayOrigin: CGPoint
-    let displayScale: CGFloat
-    let isActive: Bool
-    let sheetObscuresCamera: Bool
-    let colorScheme: ColorScheme
-    let scenePhase: ScenePhase
-    let places: [Place]
-    let activeLocation: GeoLocation?
-}
-
 /// The AR camera page. It takes the shared places model (owned by `MainScreen`) so the camera does
 /// not observe location a second time, and it starts capture/motion only while the page is active.
+/// It forwards viewport geometry, lifecycle, sheet state, appearance and scene phase; place and
+/// location changes come straight from the model's own observation of the places model.
 struct ARCameraScreen: View {
     let nearbyModel: NearbyPlacesModel
     let isActive: Bool
@@ -51,7 +38,6 @@ struct ARCameraScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let input = input(proxy: proxy)
             ZStack {
                 Color.black.ignoresSafeArea()
 
@@ -108,98 +94,67 @@ struct ARCameraScreen: View {
             .animation(.easeInOut(duration: 0.2), value: toolbarsVisible)
             .task {
                 if camera == nil {
-                    let model = ARCameraModel(nearby: nearbyModel)
+                    let model = ARCameraModel.makeDefault(nearby: nearbyModel)
                     camera = model
-                    model.updateContrastingColor(for: input.colorScheme)
-                    model.sheetObscuresCamera = input.sheetObscuresCamera
-                    applyViewport(model, input: input)
-                    model.setActive(input.isActive)
+                    model.updateContrastingColor(for: colorScheme)
+                    model.sheetObscuresCamera = sheetObscuresCamera
+                    updateViewport(model, proxy: proxy)
+                    model.setActive(isActive)
                 }
             }
             .onAppear {
-                camera?.updateContrastingColor(for: input.colorScheme)
-                if let camera {
-                    applyViewport(camera, input: input)
-                }
-                camera?.setActive(input.isActive)
+                guard let camera else { return }
+                camera.updateContrastingColor(for: colorScheme)
+                updateViewport(camera, proxy: proxy)
+                camera.setActive(isActive)
             }
             .onDisappear {
                 camera?.setActive(false)
             }
-            .onChange(of: input) { previous, current in
-                guard let camera else { return }
-                synchronize(camera, from: previous, to: current)
+            .onChange(of: proxy.size) { _, _ in updateViewportIfCreated(proxy) }
+            .onChange(of: proxy.safeAreaInsets) { _, _ in updateViewportIfCreated(proxy) }
+            .onChange(of: proxy.frame(in: .global).origin) { _, _ in updateViewportIfCreated(proxy) }
+            .onChange(of: displayScale) { _, _ in updateViewportIfCreated(proxy) }
+            .onChange(of: isActive) { _, active in
+                camera?.setActive(active)
+            }
+            .onChange(of: sheetObscuresCamera) { _, obscured in
+                camera?.sheetObscuresCamera = obscured
+            }
+            .onChange(of: colorScheme) { _, scheme in
+                camera?.updateContrastingColor(for: scheme)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active:
+                    camera?.resumeAfterSettings()
+                    if isActive {
+                        camera?.setActive(true)
+                    }
+                case .background:
+                    camera?.setActive(false)
+                default:
+                    break
+                }
             }
         }
     }
 
-    private func input(proxy: GeometryProxy) -> ARCameraInput {
-        ARCameraInput(
-            viewport: proxy.size,
+    private func updateViewportIfCreated(_ proxy: GeometryProxy) {
+        guard let camera else { return }
+        updateViewport(camera, proxy: proxy)
+    }
+
+    private func updateViewport(_ camera: ARCameraModel, proxy: GeometryProxy) {
+        camera.updateViewport(
+            proxy.size,
+            displayScale: displayScale,
             safeAreaInsets: proxy.safeAreaInsets,
             // The Metal view ignores the safe area, so its drawable origin sits at the window corner
             // while the overlay and marker layout live in the inset viewport. Hand the difference
             // over so stencil holes can be moved into the drawable's space.
-            overlayOrigin: proxy.frame(in: .global).origin,
-            displayScale: displayScale,
-            isActive: isActive,
-            sheetObscuresCamera: sheetObscuresCamera,
-            colorScheme: colorScheme,
-            scenePhase: scenePhase,
-            places: nearbyModel.allPlaces,
-            activeLocation: nearbyModel.activeLocation
+            overlayOrigin: proxy.frame(in: .global).origin
         )
-    }
-
-    private func applyViewport(_ camera: ARCameraModel, input: ARCameraInput) {
-        camera.updateViewport(
-            input.viewport,
-            displayScale: input.displayScale,
-            safeAreaInsets: input.safeAreaInsets,
-            overlayOrigin: input.overlayOrigin
-        )
-    }
-
-    private func synchronize(
-        _ camera: ARCameraModel,
-        from previous: ARCameraInput,
-        to current: ARCameraInput
-    ) {
-        if current.colorScheme != previous.colorScheme {
-            camera.updateContrastingColor(for: current.colorScheme)
-        }
-        if current.viewport != previous.viewport
-            || current.safeAreaInsets != previous.safeAreaInsets
-            || current.overlayOrigin != previous.overlayOrigin
-            || current.displayScale != previous.displayScale
-        {
-            applyViewport(camera, input: current)
-        }
-        if current.isActive != previous.isActive {
-            camera.setActive(current.isActive)
-        }
-        if current.sheetObscuresCamera != previous.sheetObscuresCamera {
-            camera.sheetObscuresCamera = current.sheetObscuresCamera
-        }
-        if current.scenePhase != previous.scenePhase {
-            switch current.scenePhase {
-            case .active:
-                camera.resumeAfterSettings()
-                if current.isActive {
-                    camera.setActive(true)
-                }
-            case .background:
-                camera.setActive(false)
-            default:
-                break
-            }
-        }
-        if current.places != previous.places {
-            camera.placesChanged()
-        }
-        if current.activeLocation != previous.activeLocation {
-            camera.locationChanged()
-        }
     }
 
     private func hud(_ camera: ARCameraModel) -> some View {

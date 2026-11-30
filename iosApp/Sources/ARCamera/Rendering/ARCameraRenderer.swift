@@ -40,7 +40,6 @@ enum ARHoleFillStyle: String {
 final class ARCameraRenderer: NSObject, MTKViewDelegate {
     private static let log = Logger(subsystem: "com.trm.sightline", category: "arcamera")
     private static let maxInFlightFrames = 3
-    private static let blurAnimationFrames: Float = 18
 
     let device: MTLDevice
 
@@ -62,8 +61,7 @@ final class ARCameraRenderer: NSObject, MTKViewDelegate {
     private var intermediates: [MTLTexture] = []
     private var intermediateSize = CGSize.zero
 
-    private let animator = ArBlurAnimator()
-    private var frozenFrame: ArBlurFrame?
+    private let blurState = ARCameraBlurState()
 
     private let cameraLock = NSLock()
     private var latestCameraTexture: MTLTexture?
@@ -72,12 +70,29 @@ final class ARCameraRenderer: NSObject, MTKViewDelegate {
     private var lastSourceSize = CGSize.zero
     private var texTransform = matrix_identity_float4x4
 
-    var holeFillStyle: ARHoleFillStyle = .frosted
+    private var storedHoleFillStyle: ARHoleFillStyle = .frosted
     private var holeRects: [ARHoleRect] = []
 
-    private(set) var lastGPUSeconds: Double = 0
-    private(set) var lastCPUSeconds: Double = 0
-    private(set) var currentLOD: Float = -2
+    private var storedGPUSeconds: Double = 0
+    private var storedCPUSeconds: Double = 0
+    private var storedLOD: Float = -2
+
+    var holeFillStyle: ARHoleFillStyle {
+        get { cameraLock.withLock { storedHoleFillStyle } }
+        set { cameraLock.withLock { storedHoleFillStyle = newValue } }
+    }
+
+    var lastGPUSeconds: Double {
+        cameraLock.withLock { storedGPUSeconds }
+    }
+
+    var lastCPUSeconds: Double {
+        cameraLock.withLock { storedCPUSeconds }
+    }
+
+    var currentLOD: Float {
+        cameraLock.withLock { storedLOD }
+    }
 
     private let minLod: Float = -2
     private let maxLod: Float = 2
@@ -257,43 +272,39 @@ final class ARCameraRenderer: NSObject, MTKViewDelegate {
 
     // MARK: - Overlay handoff
 
+    /// Everything `draw(in:)` needs from the main thread for one frame, read atomically so the
+    /// render loop never tears a half-updated blur or stencil state.
+    private struct ARFrameState {
+        let blur: ArBlurFrame
+        let holeRects: [ARHoleRect]
+        let holeFillStyle: ARHoleFillStyle
+    }
+
+    private func snapshotFrameState() -> ARFrameState {
+        cameraLock.withLock {
+            ARFrameState(
+                blur: blurState.nextFrame(),
+                holeRects: holeRects,
+                holeFillStyle: storedHoleFillStyle
+            )
+        }
+    }
+
     func setHoleRects(_ rects: [ARHoleRect]) {
-        holeRects = rects
+        cameraLock.withLock { holeRects = rects }
     }
 
     func setBlurEnabled(_ enabled: Bool, animated: Bool) {
-        frozenFrame = nil
-        animator.setBlurEnabled(enabled: enabled, animated: animated)
+        cameraLock.withLock { blurState.setBlurEnabled(enabled, animated: animated) }
     }
 
     func setContrastingColor(red: Float, green: Float, blue: Float) {
-        animator.setContrastingColor(red: red, green: green, blue: blue)
+        cameraLock.withLock { blurState.setContrastingColor(red: red, green: green, blue: blue) }
     }
 
     /// Debug hook: advance the Android 18-frame ramp to `strength` and stop advancing.
     func freezeBlur(strength: Float) {
-        animator.reset()
-        let clamped = min(max(strength, 0), 1)
-        if clamped <= 0 {
-            frozenFrame = animator.nextFrame()
-            return
-        }
-        animator.setBlurEnabled(enabled: true, animated: true)
-        let targetFrame = max(Int((clamped * Self.blurAnimationFrames).rounded()), 1)
-        var frame = animator.nextFrame()
-        var frameIndex = 1
-        while frameIndex < targetFrame {
-            frame = animator.nextFrame()
-            frameIndex += 1
-        }
-        frozenFrame = frame
-    }
-
-    private func blurFrame() -> ArBlurFrame {
-        if let frozenFrame {
-            return frozenFrame
-        }
-        return animator.nextFrame()
+        cameraLock.withLock { blurState.freezeBlur(strength: strength) }
     }
 
     // MARK: - Textures
@@ -539,14 +550,17 @@ final class ARCameraRenderer: NSObject, MTKViewDelegate {
             self.inFlight.signal()
             let gpuStart = buffer.gpuStartTime
             let gpuEnd = buffer.gpuEndTime
-            if gpuEnd > gpuStart {
-                self.lastGPUSeconds = gpuEnd - gpuStart
+            self.cameraLock.withLock {
+                if gpuEnd > gpuStart {
+                    self.storedGPUSeconds = gpuEnd - gpuStart
+                }
+                self.storedCPUSeconds = CACurrentMediaTime() - start
             }
-            self.lastCPUSeconds = CACurrentMediaTime() - start
         }
 
-        let frame = blurFrame()
-        currentLOD = frame.lod
+        let state = snapshotFrameState()
+        let frame = state.blur
+        cameraLock.withLock { storedLOD = frame.lod }
         let fullSize = CGRect(origin: .zero, size: size)
 
         if frame.shouldBlur {
@@ -587,13 +601,13 @@ final class ARCameraRenderer: NSObject, MTKViewDelegate {
             )
         }
 
-        let visibleRects = holeRects.filter { !$0.rect.intersection(fullSize).isNull }
+        let visibleRects = state.holeRects.filter { !$0.rect.intersection(fullSize).isNull }
         if !visibleRects.isEmpty {
             encoder.setStencilReferenceValue(1)
             encoder.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(size.width), height: Int(size.height)))
             encodeStencilMask(encoder, rects: visibleRects, source: sourceTexture, size: size, frame: frame)
 
-            switch holeFillStyle {
+            switch state.holeFillStyle {
             case .sharp:
                 encoder.setStencilReferenceValue(1)
                 encoder.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(size.width), height: Int(size.height)))

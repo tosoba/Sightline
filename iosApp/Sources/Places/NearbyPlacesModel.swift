@@ -156,3 +156,5 @@ final class NearbyPlacesModel {
         coordinator.refreshLocationSettings()
     }
 }
+
+extension NearbyPlacesModel: PlacesProviding {}

@@ -16,9 +16,9 @@ struct ARPlacement: Identifiable, Equatable {
     let cornerRadius: CGFloat
 }
 
-/// States the AR camera screen: owns the Metal renderer, the capture session, the motion source and
-/// the overlay layout. Main-thread confined, matching the shared scene session's scratch-state
-/// contract.
+/// States the AR camera screen: owns the Metal renderer and the camera/motion feed, observes the
+/// shared places model directly, and drives the overlay layout. Main-thread confined, matching the
+/// shared scene session's scratch-state contract.
 @MainActor
 @Observable
 final class ARCameraModel {
@@ -27,10 +27,9 @@ final class ARCameraModel {
     let renderer: ARCameraRenderer?
     let options: ARCameraLaunchOptions
 
-    private let nearby: NearbyPlacesModel
+    private let nearby: any PlacesProviding
+    private let feed: any ARCameraFeed
     private let scene: ArSceneSession
-    private let motion = ARCameraMotion()
-    private let capture = ARCameraCapture()
 
     private(set) var placements: [ARPlacement] = []
     private(set) var statusText = ""
@@ -64,8 +63,6 @@ final class ARCameraModel {
     private var displayScale: CGFloat = 3
     private var cameraLocation: GeoLocation?
     private var lastHoleRects: [ARHoleRect] = []
-    private let orientationObserver = ARWindowOrientationObserver()
-    private var contrastingColor: (red: Float, green: Float, blue: Float)?
 
     private static let layoutConfig = MarkerLayoutConfig(
         minMarkerHeight: 72,
@@ -85,25 +82,45 @@ final class ARCameraModel {
     )
     private static let cornerRadius: CGFloat = 16
 
-    init(nearby: NearbyPlacesModel, options: ARCameraLaunchOptions = .current) {
+    init(
+        nearby: any PlacesProviding,
+        options: ARCameraLaunchOptions,
+        feed: any ARCameraFeed,
+        renderer: ARCameraRenderer?
+    ) {
         self.nearby = nearby
         self.options = options
+        self.feed = feed
+        self.renderer = renderer
         scene = ArSceneSession(
             layoutConfig: Self.layoutConfig,
             cornerRadiusPx: Float(Self.cornerRadius),
             maxVisiblePages: 3
         )
-        renderer = MTLCreateSystemDefaultDevice().flatMap { device in
+        blurEnabled = resolvedBlur
+    }
+
+    static func makeDefault(
+        nearby: any PlacesProviding,
+        options: ARCameraLaunchOptions = .current
+    ) -> ARCameraModel {
+        let renderer = MTLCreateSystemDefaultDevice().flatMap { device in
             ARCameraRenderer(
                 device: device,
                 colorPixelFormat: .bgra8Unorm,
                 stencilPixelFormat: .stencil8
             )
         }
+        let model = ARCameraModel(
+            nearby: nearby,
+            options: options,
+            feed: ARCameraFeedFactory.make(options: options),
+            renderer: renderer
+        )
         if renderer == nil {
-            errorMessage = "Metal is unavailable on this device."
+            model.errorMessage = "Metal is unavailable on this device."
         }
-        blurEnabled = resolvedBlur
+        return model
     }
 
     // MARK: - Lifecycle
@@ -118,68 +135,47 @@ final class ARCameraModel {
     }
 
     private func start() {
-        guard let renderer else { return }
         isRunning = true
         unavailability = nil
-        renderer.holeFillStyle = options.holeFill
-        orientationObserver.onRotationChange = { [weak self] rotation in
-            self?.applyScreenRotation(rotation)
-        }
-        orientationObserver.start()
+        renderer?.holeFillStyle = options.holeFill
 
-        let useSynthetic = options.forceSynthetic || !ARCameraCapture.isCameraAvailable
-        isSynthetic = useSynthetic
-        if useSynthetic {
-            cameraLocation = ARCameraSyntheticFixtures.cameraLocation
-            renderer.setSyntheticTexture(ARCameraSyntheticFeed.makeTexture(device: renderer.device))
-            statusText = "Synthetic feed"
-        } else {
-            renderer.setSyntheticTexture(nil)
-            capture.onUnavailable = { [weak self] failure in
-                self?.handle(failure)
-            }
-            capture.start(renderer: renderer)
-            cameraLocation = nearby.activeLocation
-            statusText = "Live camera"
-        }
-        Self.log.info(
-            "start: \(useSynthetic ? "synthetic" : "live", privacy: .public) feed, camera \(ARCameraCapture.isCameraAvailable ? "present" : "absent", privacy: .public)"
-        )
-
-        if let simulated = options.simulatedUnavailability {
-            switch simulated {
-            case .permission:
-                handle(.permissionDenied)
-            case .configuration:
-                handle(.configurationFailed("The camera session could not be configured."))
-            }
-        }
-
-        motion.onRotationMatrix = { [weak self] matrix in
+        feed.onRotationMatrix = { [weak self] matrix in
             self?.apply(matrix)
         }
-        motion.screenRotation = screenRotation
-        motion.start(scripted: options.attitude)
-        orientationObserver.refresh()
+        feed.onScreenRotation = { [weak self] rotation in
+            self?.applyScreenRotation(rotation)
+        }
+        feed.onUnavailable = { [weak self] failure in
+            self?.handle(failure)
+        }
+        feed.start(renderer: renderer)
+        isSynthetic = feed.isSynthetic
+        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
+        statusText = feed.statusText
+        Self.log.info(
+            "start: \(self.isSynthetic ? "synthetic" : "live", privacy: .public) feed, camera \(self.feed.isCameraAvailable ? "present" : "absent", privacy: .public)"
+        )
+
+        if let simulated = feed.simulatedUnavailability {
+            handle(simulated)
+        }
+
+        feed.setScreenRotation(screenRotation)
+        feed.refreshOrientation()
 
         blurEnabled = resolvedBlur
         if let strength = options.blurStrength {
-            renderer.freezeBlur(strength: options.forceNoBlur ? 0 : strength)
-            // `freezeBlur` resets the animator, so restore the appearance-derived tint.
-            if let color = contrastingColor {
-                renderer.setContrastingColor(red: color.red, green: color.green, blue: color.blue)
-            }
+            renderer?.freezeBlur(strength: options.forceNoBlur ? 0 : strength)
         } else {
-            renderer.setBlurEnabled(blurEnabled, animated: true)
+            renderer?.setBlurEnabled(blurEnabled, animated: true)
         }
+        observePlaces()
         recompute()
     }
 
     private func stop() {
         isRunning = false
-        motion.stop()
-        capture.stop()
-        orientationObserver.stop()
+        feed.stop()
         renderer?.clearCameraTexture()
         renderer?.setBlurEnabled(false, animated: false)
         Self.log.info("stop")
@@ -196,7 +192,7 @@ final class ARCameraModel {
         Self.log.notice("camera unavailable: \(self.statusText, privacy: .public)")
         isSynthetic = false
         renderer?.setSyntheticTexture(nil)
-        cameraLocation = nearby.activeLocation
+        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
         recompute()
     }
 
@@ -204,17 +200,38 @@ final class ARCameraModel {
     /// without leaving the page.
     func resumeAfterSettings() {
         guard unavailability == .permissionDenied,
-              options.simulatedUnavailability == nil,
-              let renderer,
-              ARCameraCapture.isAuthorized
+              feed.simulatedUnavailability == nil,
+              feed.isAuthorized
         else {
             return
         }
         Self.log.info("camera access granted while in Settings")
+        feed.resumeAfterSettings(renderer: renderer)
         unavailability = nil
-        capture.start(renderer: renderer)
-        cameraLocation = nearby.activeLocation
-        statusText = "Live camera"
+        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
+        statusText = feed.statusText
+        recompute()
+    }
+
+    // MARK: - Places observation
+
+    /// Rearms one-shot observation of the shared places model. `stop()` disarms it through the
+    /// `isRunning` guard; `start()` arms it again.
+    private func observePlaces() {
+        withObservationTracking {
+            _ = nearby.allPlaces
+            _ = nearby.activeLocation
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.isRunning else { return }
+                self.placesChanged()
+                self.observePlaces()
+            }
+        }
+    }
+
+    private func placesChanged() {
+        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
         recompute()
     }
 
@@ -235,23 +252,10 @@ final class ARCameraModel {
         viewport = size
         self.safeAreaInsets = safeAreaInsets
         self.overlayOrigin = overlayOrigin
-        orientationObserver.refresh()
+        feed.refreshOrientation()
         if geometryChanged {
             recompute()
         }
-    }
-
-    func placesChanged() {
-        if !isSynthetic {
-            cameraLocation = nearby.activeLocation
-        }
-        recompute()
-    }
-
-    func locationChanged() {
-        guard !isSynthetic else { return }
-        cameraLocation = nearby.activeLocation
-        recompute()
     }
 
     func selectPage(_ page: Int) {
@@ -279,13 +283,10 @@ final class ARCameraModel {
             var white: CGFloat = 0
             guard color.getWhite(&white, alpha: &alpha) else { return }
             let component = Float(white)
-            contrastingColor = (red: component, green: component, blue: component)
             renderer?.setContrastingColor(red: component, green: component, blue: component)
             return
         }
-        let resolved = (red: Float(red), green: Float(green), blue: Float(blue))
-        contrastingColor = resolved
-        renderer?.setContrastingColor(red: resolved.red, green: resolved.green, blue: resolved.blue)
+        renderer?.setContrastingColor(red: Float(red), green: Float(green), blue: Float(blue))
     }
 
     private func apply(_ matrix: RotationMatrix) {
@@ -321,8 +322,7 @@ final class ARCameraModel {
     // MARK: - Screen rotation
 
     private func applyScreenRotation(_ rotation: ScreenRotation) {
-        capture.setVideoRotationAngle(ARWindowOrientationObserver.videoRotationAngle(for: rotation))
-        motion.screenRotation = rotation
+        feed.setScreenRotation(rotation)
         guard rotation != screenRotation else { return }
         screenRotation = rotation
         recompute()
@@ -397,17 +397,6 @@ final class ARCameraModel {
     private func sceneInput() -> ArSceneInput {
         let usableWidth = max(0, viewport.width - safeAreaInsets.leading - safeAreaInsets.trailing)
         let usableHeight = max(0, viewport.height - safeAreaInsets.top - safeAreaInsets.bottom)
-        let places: [ArScenePlace]
-        if isSynthetic {
-            places = ARCameraSyntheticFixtures.places().map { place in
-                ArScenePlace(
-                    place: place,
-                    altitudeOffsetMeters: ARCameraSyntheticFixtures.altitudeOffset(for: place)
-                )
-            }
-        } else {
-            places = nearby.allPlaces.map { ArScenePlace(place: $0, altitudeOffsetMeters: 0) }
-        }
         return ArSceneInput(
             viewportWidthPx: Int32(viewport.width.rounded()),
             viewportHeightPx: Int32(viewport.height.rounded()),
@@ -416,7 +405,7 @@ final class ARCameraModel {
             topInset: Float(safeAreaInsets.top),
             screenRotation: screenRotation,
             povLocation: cameraLocation,
-            places: places,
+            places: feed.scenePlaces(live: nearby.allPlaces),
             rotationMatrix: nil,
             isObscured: sheetObscuresCamera
         )
