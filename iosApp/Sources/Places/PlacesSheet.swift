@@ -338,11 +338,13 @@ private struct CategoryGridCard: View {
                         Text(category.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .lineLimit(2)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                             .multilineTextAlignment(.leading)
                         Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     if model.isLoaded(category) {
@@ -361,6 +363,7 @@ private struct CategoryGridCard: View {
             )
         }
         .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .background(
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 14)
