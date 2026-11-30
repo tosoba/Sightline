@@ -11,6 +11,31 @@ enum ARCameraUnavailability: Equatable {
     case configurationFailed(String)
 }
 
+extension ARCameraUnavailability {
+    var title: String {
+        switch self {
+        case .permissionDenied: MR.strings().camera_access_denied.localized
+        case .configurationFailed: MR.strings().camera_unavailable.localized
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .permissionDenied:
+            MR.strings().enable_camera_access_message.localized
+        case let .configurationFailed(detail):
+            detail
+        }
+    }
+
+    var offersSettings: Bool {
+        if case .permissionDenied = self {
+            return true
+        }
+        return false
+    }
+}
+
 /// Owns the `AVCaptureSession` that feeds `ARCameraRenderer`. Nothing runs until `start` is called
 /// and `start` is only called while the camera page is visible.
 final class ARCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {

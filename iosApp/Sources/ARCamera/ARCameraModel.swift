@@ -63,6 +63,7 @@ final class ARCameraModel {
     private var displayScale: CGFloat = 3
     private var cameraLocation: GeoLocation?
     private var lastHoleRects: [ARHoleRect] = []
+    private var observationGeneration = 0
 
     private static let layoutConfig = MarkerLayoutConfig(
         minMarkerHeight: 72,
@@ -169,12 +170,14 @@ final class ARCameraModel {
         } else {
             renderer?.setBlurEnabled(blurEnabled, animated: true)
         }
+        observationGeneration &+= 1
         observePlaces()
         recompute()
     }
 
     private func stop() {
         isRunning = false
+        observationGeneration &+= 1
         feed.stop()
         renderer?.clearCameraTexture()
         renderer?.setBlurEnabled(false, animated: false)
@@ -183,12 +186,7 @@ final class ARCameraModel {
 
     private func handle(_ failure: ARCameraUnavailability) {
         unavailability = failure
-        switch failure {
-        case .permissionDenied:
-            statusText = MR.strings().camera_access_denied.localized
-        case .configurationFailed:
-            statusText = MR.strings().camera_unavailable.localized
-        }
+        statusText = failure.title
         Self.log.notice("camera unavailable: \(self.statusText, privacy: .public)")
         isSynthetic = false
         renderer?.setSyntheticTexture(nil)
@@ -215,15 +213,19 @@ final class ARCameraModel {
 
     // MARK: - Places observation
 
-    /// Rearms one-shot observation of the shared places model. `stop()` disarms it through the
-    /// `isRunning` guard; `start()` arms it again.
+    /// Rearms one-shot observation of the shared places model. Each `start()` bumps the generation,
+    /// so a registration that fires after `stop()` cannot recompute or rearm itself.
     private func observePlaces() {
+        let generation = observationGeneration
         withObservationTracking {
             _ = nearby.allPlaces
             _ = nearby.activeLocation
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self, self.isRunning else { return }
+                guard let self,
+                      self.isRunning,
+                      self.observationGeneration == generation
+                else { return }
                 self.placesChanged()
                 self.observePlaces()
             }

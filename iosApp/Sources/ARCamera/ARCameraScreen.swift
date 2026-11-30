@@ -253,7 +253,7 @@ private struct ARMarkerPagePicker: View {
                 Button {
                     onSelect(page)
                 } label: {
-                    Text("\(page + 1)")
+                    Text(verbatim: "\(page + 1)")
                         .font(.subheadline.weight(.semibold))
                         .frame(width: 36, height: 32)
                         .foregroundStyle(page == currentPage ? Color.white : Color.primary)
@@ -274,30 +274,5 @@ private struct ARMarkerPagePicker: View {
         .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ar-page-picker")
-    }
-}
-
-private extension ARCameraUnavailability {
-    var title: String {
-        switch self {
-        case .permissionDenied: MR.strings().camera_access_denied.localized
-        case .configurationFailed: MR.strings().camera_unavailable.localized
-        }
-    }
-
-    var message: String {
-        switch self {
-        case .permissionDenied:
-            MR.strings().enable_camera_access_message.localized
-        case let .configurationFailed(detail):
-            detail
-        }
-    }
-
-    var offersSettings: Bool {
-        if case .permissionDenied = self {
-            return true
-        }
-        return false
     }
 }
