@@ -59,9 +59,7 @@ struct MapLibreMapView: UIViewRepresentable {
             mapView.showsUserLocation = showsUserLocation
         }
         context.coordinator.applyStyle(colorScheme, to: mapView)
-        if purpose == .main {
-            context.coordinator.update(lastMapPosition: lastMapPosition)
-        }
+        context.coordinator.update(lastMapPosition: lastMapPosition)
         context.coordinator.update(focusedCoordinate: focusedCoordinate)
         context.coordinator.update(places: places, fitPadding: fitPadding)
     }
@@ -69,28 +67,22 @@ struct MapLibreMapView: UIViewRepresentable {
     final class Coordinator: NSObject, MLNMapViewDelegate {
         private static let log = Logger(subsystem: "com.trm.sightline", category: "map")
 
-        let purpose: Purpose
         let labelPrefix: String
 
         var onCameraChanged: ((MapCameraPosition) -> Void)?
 
         private weak var mapView: MLNMapView?
         private var colorScheme: ColorScheme?
+        private var stateMachine: MapCameraStateMachine
         private var places: [Place] = []
         private var annotations: [MLNPointAnnotation] = []
-        private var styleLoaded = false
-        private var lastPlacesFingerprint = ""
-        private var lastFittedFingerprint: String?
-        private var pendingLastMapPosition: MapCameraPosition?
-        private var hasAppliedInitialCamera = false
-        private var hasFittedPlaces = false
-        private var pendingFocus: GeoLocation?
-        private var lastAppliedFocus: GeoLocation?
-        private var fitPadding: UIEdgeInsets?
+        private var fitPadding = MapFitPadding.standard
 
         init(purpose: Purpose, onCameraChanged: ((MapCameraPosition) -> Void)?) {
-            self.purpose = purpose
             labelPrefix = purpose == .category ? "Category map" : "Nearby places map"
+            stateMachine = MapCameraStateMachine(
+                purpose: purpose == .category ? .category : .main
+            )
             self.onCameraChanged = onCameraChanged
         }
 
@@ -101,7 +93,7 @@ struct MapLibreMapView: UIViewRepresentable {
         func applyStyle(_ scheme: ColorScheme, to mapView: MLNMapView) {
             guard colorScheme != scheme else { return }
             colorScheme = scheme
-            styleLoaded = false
+            stateMachine.styleWillLoad()
 
             let name = scheme == .dark ? "dark_style" : "light_style"
             guard let styleURL = Bundle.main.url(forResource: name, withExtension: "json") else {
@@ -111,51 +103,31 @@ struct MapLibreMapView: UIViewRepresentable {
             mapView.styleURL = styleURL
         }
 
-        /// The persisted camera restores once per map instance. The first bounds fit is skipped so
-        /// the restore is not immediately overwritten by the places fetch; later category changes
-        /// fit again as before.
         func update(lastMapPosition: MapCameraPosition?) {
-            if let lastMapPosition {
-                pendingLastMapPosition = lastMapPosition
-            }
-            applyRestoredCameraIfNeeded()
+            execute(stateMachine.updateLastMapPosition(lastMapPosition))
         }
 
         func update(focusedCoordinate: GeoLocation?) {
-            guard let focusedCoordinate else { return }
-            if let lastAppliedFocus,
-               lastAppliedFocus.latitude == focusedCoordinate.latitude,
-               lastAppliedFocus.longitude == focusedCoordinate.longitude
-            {
-                return
-            }
-            pendingFocus = focusedCoordinate
-            applyFocusIfNeeded()
+            execute(stateMachine.updateFocus(focusedCoordinate))
         }
 
         func update(places: [Place], fitPadding: UIEdgeInsets) {
-            let fingerprint = Self.placesFingerprint(places)
-            guard fingerprint != lastPlacesFingerprint else { return }
-            lastPlacesFingerprint = fingerprint
-            self.places = places
-            syncAnnotations()
-            fitPlacesIfNeeded(padding: fitPadding)
+            self.fitPadding = fitPadding
+            if places != self.places {
+                self.places = places
+                syncAnnotations()
+            }
+            execute(stateMachine.updatePlaces(places))
         }
 
         func mapView(_: MLNMapView, didFinishLoading _: MLNStyle) {
-            styleLoaded = true
-            applyRestoredCameraIfNeeded()
+            let commands = stateMachine.styleDidLoad()
             syncAnnotations()
-            fitPlacesIfNeeded(padding: nil)
-            applyFocusIfNeeded()
+            execute(commands)
         }
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated _: Bool) {
-            guard purpose == .main,
-                  styleLoaded,
-                  hasAppliedInitialCamera || hasFittedPlaces,
-                  let onCameraChanged
-            else {
+            guard stateMachine.canReportCameraChange, let onCameraChanged else {
                 return
             }
 
@@ -176,19 +148,45 @@ struct MapLibreMapView: UIViewRepresentable {
             true
         }
 
-        private func applyRestoredCameraIfNeeded() {
-            guard purpose == .main,
-                  let mapView,
-                  styleLoaded,
-                  !hasAppliedInitialCamera,
-                  let position = pendingLastMapPosition
-            else {
-                return
-            }
+        private func execute(_ commands: [MapCameraCommand]) {
+            guard let mapView, !commands.isEmpty else { return }
 
-            hasAppliedInitialCamera = true
+            for command in commands {
+                switch command {
+                case let .restoreCamera(position):
+                    restore(position, on: mapView)
+                case let .fitBounds(south, west, north, east):
+                    mapView.setVisibleCoordinateBounds(
+                        MLNCoordinateBoundsMake(
+                            CLLocationCoordinate2D(latitude: south, longitude: west),
+                            CLLocationCoordinate2D(latitude: north, longitude: east)
+                        ),
+                        edgePadding: fitPadding,
+                        animated: true,
+                        completionHandler: nil
+                    )
+                case let .centerOn(location, minZoom, animated):
+                    // A non-animated centerOn is the single-place fallback and resets the zoom; a focus only zooms in.
+                    let zoom = animated ? max(minZoom, mapView.zoomLevel) : minZoom
+                    mapView.setCenter(
+                        CLLocationCoordinate2D(
+                            latitude: location.latitude,
+                            longitude: location.longitude
+                        ),
+                        zoomLevel: zoom,
+                        direction: mapView.direction,
+                        animated: animated
+                    )
+                }
+            }
+        }
+
+        private func restore(_ position: MapCameraPosition, on mapView: MLNMapView) {
             mapView.setCenter(
-                CLLocationCoordinate2D(latitude: position.latitude, longitude: position.longitude),
+                CLLocationCoordinate2D(
+                    latitude: position.latitude,
+                    longitude: position.longitude
+                ),
                 zoomLevel: position.zoom,
                 direction: position.bearing,
                 animated: false
@@ -202,20 +200,8 @@ struct MapLibreMapView: UIViewRepresentable {
             )
         }
 
-        private func applyFocusIfNeeded() {
-            guard let mapView, styleLoaded, let focus = pendingFocus else { return }
-            pendingFocus = nil
-            lastAppliedFocus = focus
-            mapView.setCenter(
-                CLLocationCoordinate2D(latitude: focus.latitude, longitude: focus.longitude),
-                zoomLevel: max(15, mapView.zoomLevel),
-                direction: mapView.direction,
-                animated: true
-            )
-        }
-
         private func syncAnnotations() {
-            guard let mapView, styleLoaded else { return }
+            guard let mapView, stateMachine.isStyleLoaded else { return }
 
             if !annotations.isEmpty {
                 mapView.removeAnnotations(annotations)
@@ -238,71 +224,6 @@ struct MapLibreMapView: UIViewRepresentable {
 
             let count = places.count
             mapView.accessibilityLabel = "\(labelPrefix), \(count) \(count == 1 ? "place" : "places")"
-        }
-
-        private func fitPlacesIfNeeded(padding: UIEdgeInsets?) {
-            if let padding {
-                fitPadding = padding
-            }
-            guard let mapView, styleLoaded, let place = places.first else {
-                lastFittedFingerprint = nil
-                return
-            }
-
-            let fingerprint = Self.placesFingerprint(places)
-            if !hasFittedPlaces && hasAppliedInitialCamera {
-                hasFittedPlaces = true
-                lastFittedFingerprint = fingerprint
-                return
-            }
-
-            guard fingerprint != lastFittedFingerprint else { return }
-            lastFittedFingerprint = fingerprint
-            hasFittedPlaces = true
-
-            let bounds = GeoBounds.companion.paddedAround(
-                places: places,
-                percentageIncrease: 0.1
-            )
-
-            // A single place, or places sharing a coordinate, produce a zero-span box that zooms to
-            // maximum. Center on the place instead.
-            let isDegenerate = bounds.map {
-                $0.north - $0.south < 1e-5 && $0.east - $0.west < 1e-5
-            } ?? true
-            guard places.count > 1, let bounds, !isDegenerate else {
-                mapView.setCenter(
-                    CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
-                    zoomLevel: 15,
-                    direction: mapView.direction,
-                    animated: false
-                )
-                return
-            }
-
-            let coordinateBounds = MLNCoordinateBoundsMake(
-                CLLocationCoordinate2D(
-                    latitude: bounds.south,
-                    longitude: bounds.west
-                ),
-                CLLocationCoordinate2D(
-                    latitude: bounds.north,
-                    longitude: bounds.east
-                )
-            )
-
-            mapView.setVisibleCoordinateBounds(
-                coordinateBounds,
-                edgePadding: fitPadding ?? MapFitPadding.standard,
-                animated: true,
-                completionHandler: nil
-            )
-        }
-
-        private static func placesFingerprint(_ places: [Place]) -> String {
-            places
-                .map { "\($0.id)|\($0.latitude)|\($0.longitude)|\($0.name)" }
-                .joined(separator: "\n")
         }
     }
 }
