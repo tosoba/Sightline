@@ -6,8 +6,10 @@ The `shared` Gradle module builds a static `Shared.xcframework`; this app consum
 ## Layout
 
 - `project.yml` - XcodeGen manifest; `iosApp.xcodeproj` is generated from it and committed.
-- `Sources/` - the SwiftUI app: the root pager and screens, the MapLibre wrapper, the nearby-places model, and the AR camera page with its capture session, Metal renderer and shaders (`ARCameraShaders.metal`), Core Motion feed, and marker overlay.
+- `Sources/` - the SwiftUI app: the root pager and screens, the MapLibre wrapper, the nearby-places model, and the AR camera page.
+  The camera page's live hardware and synthetic simulator sources sit behind a single seam in `Sources/ARCamera/Feed/` (`ARLiveCameraFeed`, `ARSyntheticCameraFeed`), and its Metal renderer, blur state and shaders live in `Sources/ARCamera/Rendering/`.
 - `Sources/Shared/SharedResources+SwiftUI.swift` - the `StringResource` / `ImageResource` and key-path sugar over the `:core:resources` moko-resources output (`Text(\.places_count, count)`, `Image(category.icon)`).
+- `Tests/` - the `iosAppTests` unit-test target: the Map camera state machine, the AR camera model and feeds, the Metal blur state, and the shared string resources.
 - `Assets.xcassets/` - the app icon, rendered at 1024x1024 from the Android adaptive-icon vector (`app/src/main/res/drawable/ic_launcher_foreground.xml` and its gradient background) so both platforms share one mark.
 - `Resources/` - MapLibre `light_style.json` and `dark_style.json`, copied from `core/ui/src/main/res/raw` by `./gradlew :syncIosMapStyles`.
 - `Support/Info.plist` - app plist with the `NSLocationWhenInUseUsageDescription` and `NSCameraUsageDescription` purpose strings.
@@ -39,6 +41,14 @@ The iOS shared suite runs on the simulator separately:
 
 ```sh
 ./gradlew :shared:iosSimulatorArm64Test
+```
+
+Run the iOS unit tests with:
+
+```sh
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:iosAppTests test
 ```
 
 Run the iOS UI tests with:

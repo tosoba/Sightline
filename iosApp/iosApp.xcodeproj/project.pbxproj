@@ -10,6 +10,7 @@
 		1C81D6F669B7BB6D2FFCCEB3 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = B26BDE9F5B50F285C10A6766 /* MapLibre */; };
 		204AAC28538D800F54DC33B2 /* IPadAdaptiveUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E08D53FE14521E864C1BC9 /* IPadAdaptiveUITests.swift */; };
 		27D4230154068AAAB22DD96D /* SharedStringsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72B66DA90AFD19EA84515D3 /* SharedStringsTests.swift */; };
+		2C6C2E2BA562BFFE527163FE /* ARCameraFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE67EC789D6418458B79AF4 /* ARCameraFeedTests.swift */; };
 		2DD81657143E55B00D60CD78 /* ARCameraOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C952C07E4A8E1D6E68BD65 /* ARCameraOverlay.swift */; };
 		2FE1306BE0612A7F52D67A70 /* ARLiveCameraFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E26C366D810F0D96B6FD08 /* ARLiveCameraFeed.swift */; };
 		35EB67A6071533E3B9EC79BA /* ARCameraRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951114D8CC22B4E39EFCAA10 /* ARCameraRenderer.swift */; };
@@ -101,6 +102,7 @@
 		F954F8A9CC4247902BFD7B5A /* light_style.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = light_style.json; sourceTree = "<group>"; };
 		FA206455DACD2F926790FD72 /* ARCameraBlurStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraBlurStateTests.swift; sourceTree = "<group>"; };
 		FA752ACAF27B074DF3C67475 /* MainScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainScreen.swift; sourceTree = "<group>"; };
+		FBE67EC789D6418458B79AF4 /* ARCameraFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraFeedTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -160,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				FA206455DACD2F926790FD72 /* ARCameraBlurStateTests.swift */,
+				FBE67EC789D6418458B79AF4 /* ARCameraFeedTests.swift */,
 				04D19FF79DF42322D31B8936 /* ARCameraModelTests.swift */,
 				A201FE04BA8F2083F23B46D3 /* MapCameraStateMachineTests.swift */,
 				D72B66DA90AFD19EA84515D3 /* SharedStringsTests.swift */,
@@ -456,6 +459,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D208FEF7AFFE6AED26C39AAE /* ARCameraBlurStateTests.swift in Sources */,
+				2C6C2E2BA562BFFE527163FE /* ARCameraFeedTests.swift in Sources */,
 				380FDB88648CB100FEC5D561 /* ARCameraModelTests.swift in Sources */,
 				80762B7BFCE34E5DF00E2D83 /* MapCameraStateMachineTests.swift in Sources */,
 				27D4230154068AAAB22DD96D /* SharedStringsTests.swift in Sources */,
