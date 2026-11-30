@@ -31,11 +31,11 @@ struct PlacesSheet: View {
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Places & Location")
+            .navigationTitle(MR.strings().places_and_location.localized)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
+                    Button(MR.strings().done.localized) {
                         dismiss()
                     }
                     .accessibilityIdentifier("places-done")
@@ -50,13 +50,13 @@ struct PlacesSheet: View {
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .presentationContentInteraction(.scrolls)
         .interactiveDismissDisabled(!path.isEmpty)
-        .alert("Location access is off", isPresented: $showsSettingsAlert) {
+        .alert(MR.strings().location_access_off.localized, isPresented: $showsSettingsAlert) {
             Button(MR.strings().open_settings.localized) {
                 AppSettings.open()
             }
-            Button("Cancel", role: .cancel) {}
+            Button(MR.strings().cancel.localized, role: .cancel) {}
         } message: {
-            Text("Enable location access in Settings to use your current location.")
+            Text(\.enable_location_access_message)
         }
         .onChange(of: isSearchFocused) { _, focused in
             if focused {
@@ -98,8 +98,12 @@ struct PlacesSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("use-my-location-button")
-            .accessibilityLabel("Use my location")
-            .accessibilityValue(model.userLocationEnabled ? "On" : "Off")
+            .accessibilityLabel(MR.strings().use_my_location.localized)
+            .accessibilityValue(
+                model.userLocationEnabled
+                    ? MR.strings().on.localized
+                    : MR.strings().off.localized
+            )
         }
     }
 
@@ -158,7 +162,7 @@ struct PlacesSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("location-search-clear")
-                .accessibilityLabel("Clear location search")
+                .accessibilityLabel(MR.strings().clear_location_search.localized)
             }
         }
         .padding(.horizontal, 12)
@@ -191,7 +195,7 @@ struct PlacesSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case let .loaded(loaded):
             if loaded.results.isEmpty {
-                prompt("No locations found.")
+                prompt(MR.strings().no_locations_found.localized)
             } else {
                 List(Array(loaded.results.enumerated()), id: \.offset) { index, result in
                     Button {
@@ -242,7 +246,7 @@ struct PlacesSheet: View {
             .padding(.horizontal, 16)
 
             Link(
-                "© OpenStreetMap contributors",
+                MR.strings().osm_attribution.localized,
                 destination: URL(string: "https://www.openstreetmap.org/copyright")!
             )
             .font(.footnote)
@@ -297,8 +301,10 @@ private struct CategoryGridCard: View {
     }
 
     private var subtitle: String {
-        guard isActive else { return "Not selected" }
-        return model.isLoading(category) ? "Loading..." : MR.strings().places_count.localized([places.count])
+        guard isActive else { return MR.strings().not_selected.localized }
+        return model.isLoading(category)
+            ? MR.strings().loading.localized
+            : MR.strings().places_count.localized([places.count])
     }
 
     var body: some View {
@@ -324,7 +330,7 @@ private struct CategoryGridCard: View {
             .buttonStyle(.plain)
             .disabled(!isActive && model.activeLocation == nil)
             .accessibilityIdentifier("category-toggle-\(category.name)")
-            .accessibilityLabel("Toggle \(category.title)")
+            .accessibilityLabel(MR.strings().toggle_category.localized([category.title]))
 
             Button(action: onOpen) {
                 HStack(spacing: 8) {
@@ -350,7 +356,9 @@ private struct CategoryGridCard: View {
             .buttonStyle(.plain)
             .disabled(!model.isLoaded(category))
             .accessibilityIdentifier("category-card-\(category.name)")
-            .accessibilityLabel("Open \(category.title), \(subtitle)")
+            .accessibilityLabel(
+                MR.strings().open_category.localized([category.title, subtitle])
+            )
         }
         .padding(10)
         .background(

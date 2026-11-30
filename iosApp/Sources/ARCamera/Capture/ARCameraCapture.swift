@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import os
+import Shared
 
 /// Why the page cannot show a live feed. Kept apart from the synthetic feed: a genuine no-camera
 /// device still renders the generated texture, while these states show a message and keep the real
@@ -50,7 +51,7 @@ final class ARCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDeleg
         )
         guard Self.isCameraAvailable else {
             Self.log.notice("no camera device; the caller should be using the synthetic feed")
-            report(.configurationFailed("No camera is available on this device."))
+            report(.configurationFailed(MR.strings().camera_not_available.localized))
             return
         }
         switch status {
@@ -130,7 +131,9 @@ final class ARCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDeleg
             guard let self else { return }
             if !self.isConfigured {
                 guard self.configure() else {
-                    self.report(.configurationFailed("The camera session could not be configured."))
+                    self.report(
+                        .configurationFailed(MR.strings().camera_session_unavailable.localized)
+                    )
                     return
                 }
                 self.isConfigured = true

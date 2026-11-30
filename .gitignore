@@ -39,6 +39,7 @@ google-services.json
 
 # Xcode generated artifacts
 DerivedData/
+.dd/
 *.xcuserstate
 xcuserdata/
 *.xcframework

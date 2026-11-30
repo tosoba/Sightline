@@ -38,7 +38,9 @@ extension ARSimulatedUnavailability {
     var unavailability: ARCameraUnavailability {
         switch self {
         case .permission: .permissionDenied
-        case .configuration: .configurationFailed("The camera session could not be configured.")
+        case .configuration: .configurationFailed(
+            MR.strings().camera_session_unavailable.localized
+        )
         }
     }
 }

@@ -85,7 +85,7 @@ struct CategoryPlacesScreen: View {
     private var placeContent: some View {
         if places.isEmpty {
             ContentUnavailableView {
-                Label("No places found in this category", systemImage: "mappin.slash")
+                Label(emptyStateTitle, systemImage: emptyStateIcon)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -95,6 +95,16 @@ struct CategoryPlacesScreen: View {
             .listStyle(.plain)
             .accessibilityIdentifier("category-place-list")
         }
+    }
+
+    private var emptyStateTitle: String {
+        model.isLoading(route.category)
+            ? MR.strings().loading_nearby_places.localized
+            : MR.strings().no_places_in_category.localized
+    }
+
+    private var emptyStateIcon: String {
+        model.isLoading(route.category) ? "mappin.and.ellipse" : "mappin.slash"
     }
 
     private func row(_ place: Place) -> some View {
@@ -141,7 +151,7 @@ struct CategoryPlacesScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("open-in-maps-\(place.id)")
-            .accessibilityLabel("Open \(place.name) in Maps")
+            .accessibilityLabel(MR.strings().open_in_maps.localized([place.name]))
         }
         .padding(.vertical, 2)
     }

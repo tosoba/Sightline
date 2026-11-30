@@ -10,7 +10,7 @@ final class ARLiveCameraFeed: ARCameraFeed {
     private let orientationObserver = ARWindowOrientationObserver()
 
     var isSynthetic: Bool { false }
-    private(set) var statusText = "Live camera"
+    private(set) var statusText = MR.strings().live_camera.localized
     var simulatedUnavailability: ARCameraUnavailability? {
         options.simulatedUnavailability?.unavailability
     }
@@ -61,7 +61,7 @@ final class ARLiveCameraFeed: ARCameraFeed {
     func resumeAfterSettings(renderer: ARCameraRenderer?) {
         guard let renderer, isAuthorized else { return }
         capture.start(renderer: renderer)
-        statusText = "Live camera"
+        statusText = MR.strings().live_camera.localized
     }
 
     func cameraLocation(live: GeoLocation?) -> GeoLocation? {

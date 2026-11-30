@@ -58,12 +58,22 @@ struct MapScreen: View {
             if model.isLoading {
                 ProgressView()
             }
-            Text(model.isLoading ? "Fetching places..." : "No places found nearby.")
+            Text(statusText)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.thinMaterial, in: Capsule())
+    }
+
+    private var statusText: String {
+        if model.isLoading {
+            return MR.strings().map_fetching_places.localized
+        }
+        if model.activeCategories.isEmpty {
+            return MR.strings().select_category_hint.localized
+        }
+        return MR.strings().no_places_found_nearby.localized
     }
 }

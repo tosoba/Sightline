@@ -118,7 +118,7 @@ final class ARCameraModel {
             renderer: renderer
         )
         if renderer == nil {
-            model.errorMessage = "Metal is unavailable on this device."
+            model.errorMessage = MR.strings().metal_unavailable.localized
         }
         return model
     }
@@ -185,9 +185,9 @@ final class ARCameraModel {
         unavailability = failure
         switch failure {
         case .permissionDenied:
-            statusText = "Camera access denied"
+            statusText = MR.strings().camera_access_denied.localized
         case .configurationFailed:
-            statusText = "Camera unavailable"
+            statusText = MR.strings().camera_unavailable.localized
         }
         Self.log.notice("camera unavailable: \(self.statusText, privacy: .public)")
         isSynthetic = false

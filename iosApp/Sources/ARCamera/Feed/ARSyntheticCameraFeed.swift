@@ -8,7 +8,7 @@ final class ARSyntheticCameraFeed: ARCameraFeed {
     private let motion = ARCameraMotion()
 
     var isSynthetic: Bool { true }
-    private(set) var statusText = "Synthetic feed"
+    private(set) var statusText = MR.strings().synthetic_feed.localized
     var simulatedUnavailability: ARCameraUnavailability? {
         options.simulatedUnavailability?.unavailability
     }

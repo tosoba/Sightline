@@ -138,7 +138,9 @@ struct MainScreen: View {
             .background(.regularMaterial, in: Capsule())
         }
         .accessibilityIdentifier("radius-menu")
-        .accessibilityLabel("Search radius, \(model.searchRadius.formattedLabel)")
+        .accessibilityLabel(
+            MR.strings().search_radius.localized([model.searchRadius.formattedLabel])
+        )
     }
 
     private var placesTrigger: some View {
@@ -158,21 +160,20 @@ struct MainScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("places-trigger")
-        .accessibilityLabel("Places & Location, \(locationSummary)")
+        .accessibilityLabel(
+            MR.strings().places_summary.localized([
+                MR.strings().places_and_location.localized,
+                locationSummary,
+            ])
+        )
     }
 
     private var locationSummary: String {
-        let categoryCount = model.activeCategories.count
-        if categoryCount > 0 {
-            return categoryCount == 1 ? "1 category" : "\(categoryCount) categories"
-        }
-        if model.userLocationEnabled {
-            return "My location"
-        }
-        if !model.customLocationAddress.isEmpty {
-            return model.customLocationAddress
-        }
-        return "Set location"
+        PlacesSummary.text(
+            categoryCount: model.activeCategories.count,
+            usesUserLocation: model.userLocationEnabled,
+            customLocationAddress: model.customLocationAddress
+        )
     }
 
     @ViewBuilder

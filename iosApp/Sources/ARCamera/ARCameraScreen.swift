@@ -47,8 +47,9 @@ struct ARCameraScreen: View {
                             .ignoresSafeArea()
                     } else {
                         messagePanel(
-                            title: "Camera unavailable",
-                            message: camera.errorMessage ?? "The camera renderer could not be created.",
+                            title: MR.strings().camera_unavailable.localized,
+                            message: camera.errorMessage
+                                ?? MR.strings().camera_renderer_unavailable.localized,
                             showsSettings: false
                         )
                     }
@@ -86,7 +87,7 @@ struct ARCameraScreen: View {
                         .padding(12)
                     }
                 } else {
-                    ProgressView("Starting camera...")
+                    ProgressView(MR.strings().starting_camera.localized)
                         .tint(.white)
                         .foregroundStyle(.white)
                 }
@@ -202,7 +203,7 @@ struct ARCameraScreen: View {
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             if showsSettings {
-                Button("Open Settings", action: AppSettings.open)
+                Button(MR.strings().open_settings.localized, action: AppSettings.open)
                     .buttonStyle(.bordered)
                     .tint(.white)
             }
@@ -215,7 +216,7 @@ struct ARCameraScreen: View {
     }
 
     private var syntheticBadge: some View {
-        Text("Synthetic feed - no camera on this device")
+        Text(\.synthetic_feed_badge)
             .font(.caption2.weight(.medium))
             .foregroundStyle(.white.opacity(0.85))
             .padding(.horizontal, 10)
@@ -227,7 +228,7 @@ struct ARCameraScreen: View {
     }
 
     private var holdUprightHint: some View {
-        Text("Hold the phone upright to see places")
+        Text(\.hold_phone_upright)
             .font(.callout.weight(.medium))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
@@ -263,7 +264,7 @@ private struct ARMarkerPagePicker: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("ar-page-\(page + 1)")
-                .accessibilityLabel("Page \(page + 1)")
+                .accessibilityLabel(MR.strings().page.localized([page + 1]))
                 .accessibilityAddTraits(page == currentPage ? .isSelected : [])
             }
         }
@@ -279,15 +280,15 @@ private struct ARMarkerPagePicker: View {
 private extension ARCameraUnavailability {
     var title: String {
         switch self {
-        case .permissionDenied: "Camera access denied"
-        case .configurationFailed: "Camera unavailable"
+        case .permissionDenied: MR.strings().camera_access_denied.localized
+        case .configurationFailed: MR.strings().camera_unavailable.localized
         }
     }
 
     var message: String {
         switch self {
         case .permissionDenied:
-            "Enable camera access in Settings to see the live AR view."
+            MR.strings().enable_camera_access_message.localized
         case let .configurationFailed(detail):
             detail
         }

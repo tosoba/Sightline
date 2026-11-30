@@ -46,7 +46,10 @@ struct MapLibreMapView: UIViewRepresentable {
         // The app's shared location provider owns the authorization prompt; this map only shows the dot.
         mapView.shouldRequestAuthorizationToUseLocationServices = false
         mapView.accessibilityIdentifier = accessibilityIdentifier
-        mapView.accessibilityLabel = "\(context.coordinator.labelPrefix), 0 places"
+        mapView.accessibilityLabel = MR.strings().map_places_summary.localized([
+            context.coordinator.labelPrefix,
+            0,
+        ])
 
         context.coordinator.attach(mapView)
         context.coordinator.applyStyle(colorScheme, to: mapView)
@@ -79,7 +82,9 @@ struct MapLibreMapView: UIViewRepresentable {
         private var fitPadding = MapFitPadding.standard
 
         init(purpose: Purpose, onCameraChanged: ((MapCameraPosition) -> Void)?) {
-            labelPrefix = purpose == .category ? "Category map" : "Nearby places map"
+            labelPrefix = purpose == .category
+                ? MR.strings().category_map.localized
+                : MR.strings().nearby_places_map.localized
             stateMachine = MapCameraStateMachine(
                 purpose: purpose == .category ? .category : .main
             )
@@ -223,7 +228,9 @@ struct MapLibreMapView: UIViewRepresentable {
             }
 
             let count = places.count
-            mapView.accessibilityLabel = "\(labelPrefix), \(count) \(count == 1 ? "place" : "places")"
+            mapView.accessibilityLabel = count == 1
+                ? MR.strings().map_place_summary.localized([labelPrefix])
+                : MR.strings().map_places_summary.localized([labelPrefix, count])
         }
     }
 }
