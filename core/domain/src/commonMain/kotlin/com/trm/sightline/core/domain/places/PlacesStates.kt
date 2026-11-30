@@ -2,6 +2,7 @@ package com.trm.sightline.core.domain.places
 
 import com.trm.sightline.core.common.RequestError
 import com.trm.sightline.core.common.location.LocationAuthorization
+import com.trm.sightline.core.common.location.isDeniedOrRestricted
 import com.trm.sightline.core.model.CustomLocation
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.MapCameraPosition
@@ -30,9 +31,7 @@ data class PlacesUiState(
   val isLocationServicesEnabled: Boolean = true,
 ) {
   val isLocationDenied: Boolean
-    get() =
-      authorization == LocationAuthorization.Denied ||
-        authorization == LocationAuthorization.Restricted
+    get() = authorization.isDeniedOrRestricted
 }
 
 /**

@@ -6,3 +6,6 @@ enum class LocationAuthorization {
   Denied,
   Restricted,
 }
+
+val LocationAuthorization.isDeniedOrRestricted: Boolean
+  get() = this == LocationAuthorization.Denied || this == LocationAuthorization.Restricted

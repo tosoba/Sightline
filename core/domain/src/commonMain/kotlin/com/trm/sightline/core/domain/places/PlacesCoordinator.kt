@@ -3,6 +3,7 @@ package com.trm.sightline.core.domain.places
 import com.trm.sightline.core.common.RequestError
 import com.trm.sightline.core.common.location.LocationAuthorization
 import com.trm.sightline.core.common.location.LocationProvider
+import com.trm.sightline.core.common.location.isDeniedOrRestricted
 import com.trm.sightline.core.common.toRequestError
 import com.trm.sightline.core.domain.AddressRepository
 import com.trm.sightline.core.domain.PlacesRepository
@@ -91,10 +92,8 @@ class PlacesCoordinator(
 
   private val _authorization =
     MutableStateFlow<LocationAuthorization>(LocationAuthorization.NotDetermined)
-  val authorization: StateFlow<LocationAuthorization> = _authorization.asStateFlow()
 
   private val _isLocationServicesEnabled = MutableStateFlow(true)
-  val isLocationServicesEnabled: StateFlow<Boolean> = _isLocationServicesEnabled.asStateFlow()
 
   val state: StateFlow<PlacesUiState> =
     combine(
@@ -281,7 +280,7 @@ class PlacesCoordinator(
 
   private fun applyAuthorization(authorization: LocationAuthorization) {
     _authorization.value = authorization
-    if (_userLocationEnabled.value && authorization.isDeniedOrRestricted()) disableUserLocation()
+    if (_userLocationEnabled.value && authorization.isDeniedOrRestricted) disableUserLocation()
   }
 
   private suspend fun observeLocationServices() {
@@ -503,9 +502,6 @@ class PlacesCoordinator(
 
   private fun GeoLocation.hasSameCoordinates(other: GeoLocation): Boolean =
     latitude == other.latitude && longitude == other.longitude
-
-  private fun LocationAuthorization.isDeniedOrRestricted(): Boolean =
-    this == LocationAuthorization.Denied || this == LocationAuthorization.Restricted
 
   private companion object {
     val CATEGORY_TOGGLE_DEBOUNCE: Duration = 1.seconds
