@@ -1,6 +1,7 @@
 package com.trm.sightline.core.domain.places
 
 import com.trm.sightline.core.common.RequestError
+import com.trm.sightline.core.common.location.LocationAuthorization
 import com.trm.sightline.core.model.CustomLocation
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.MapCameraPosition
@@ -25,7 +26,14 @@ data class PlacesUiState(
   val searchRadius: PlaceSearchRadius = PlaceSearchRadius.OneKilometer,
   val lastMapPosition: MapCameraPosition? = null,
   val error: RequestError? = null,
-)
+  val authorization: LocationAuthorization = LocationAuthorization.NotDetermined,
+  val isLocationServicesEnabled: Boolean = true,
+) {
+  val isLocationDenied: Boolean
+    get() =
+      authorization == LocationAuthorization.Denied ||
+        authorization == LocationAuthorization.Restricted
+}
 
 /**
  * Concrete, non-generic states so SKIE bridges them to exhaustive Swift enums with typed payloads.

@@ -15,6 +15,7 @@ import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.model.PlaceSearchRadius
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -25,7 +26,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -499,6 +501,129 @@ class PlacesCoordinatorTest {
   }
 
   @Test
+  fun consolidatedStateReflectsLocationAuthorization() = runTest {
+    val harness = harness()
+    runCurrent()
+    assertEquals(LocationAuthorization.Granted, harness.coordinator.state.value.authorization)
+    assertFalse(harness.coordinator.state.value.isLocationDenied)
+
+    harness.location.setAuthorization(LocationAuthorization.Denied)
+    runCurrent()
+
+    assertEquals(LocationAuthorization.Denied, harness.coordinator.state.value.authorization)
+    assertTrue(harness.coordinator.state.value.isLocationDenied)
+  }
+
+  @Test
+  fun consolidatedStateReflectsLocationServicesAvailability() = runTest {
+    val harness = harness()
+    runCurrent()
+    assertTrue(harness.coordinator.state.value.isLocationServicesEnabled)
+
+    harness.location.setLocationEnabled(false)
+    runCurrent()
+
+    assertFalse(harness.coordinator.state.value.isLocationServicesEnabled)
+  }
+
+  @Test
+  fun deniedAuthorizationAutomaticallyDisablesUserLocation() = runTest {
+    val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
+    runCurrent()
+    assertTrue(harness.coordinator.userLocationEnabled.value)
+
+    harness.location.setAuthorization(LocationAuthorization.Denied)
+    runCurrent()
+
+    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertFalse(harness.coordinator.state.value.userLocationEnabled)
+    assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
+  }
+
+  @Test
+  fun restrictedAuthorizationAutomaticallyDisablesUserLocation() = runTest {
+    val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
+    runCurrent()
+    assertTrue(harness.coordinator.userLocationEnabled.value)
+
+    harness.location.setAuthorization(LocationAuthorization.Restricted)
+    runCurrent()
+
+    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertFalse(harness.coordinator.state.value.userLocationEnabled)
+    assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
+  }
+
+  @Test
+  fun enablingUserLocationWhileDeniedImmediatelyDisablesIt() = runTest {
+    val harness = harness(preferences = prefsWithKrakow())
+    harness.location.setAuthorization(LocationAuthorization.Denied)
+    runCurrent()
+
+    harness.coordinator.setUserLocationEnabled(true)
+    runCurrent()
+
+    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertFalse(harness.coordinator.state.value.userLocationEnabled)
+    assertEquals(false, harness.preferences.userLocationEnabledWrites.last())
+  }
+
+  @Test
+  fun aRevokedAuthorizationOnStartupDisablesUserLocation() = runTest {
+    val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
+    harness.location.setAuthorization(LocationAuthorization.Denied)
+    runCurrent()
+
+    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertFalse(harness.coordinator.state.value.userLocationEnabled)
+    assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
+  }
+
+  @Test
+  fun enablingUserLocationWhileServicesAreOffImmediatelyDisablesIt() = runTest {
+    val harness = harness(preferences = prefsWithKrakow())
+    harness.location.setLocationEnabled(false)
+    runCurrent()
+
+    harness.coordinator.setUserLocationEnabled(true)
+    runCurrent()
+
+    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertEquals(false, harness.preferences.userLocationEnabledWrites.last())
+  }
+
+  @Test
+  fun refreshLocationSettingsReReadsLocationServicesAvailability() = runTest {
+    val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
+    runCurrent()
+    assertTrue(harness.coordinator.state.value.isLocationServicesEnabled)
+
+    harness.location.setPlatformLocationEnabled(false)
+    runCurrent()
+    assertTrue(
+      harness.coordinator.state.value.isLocationServicesEnabled,
+      "A platform-only change should stay invisible until the flow is collected again.",
+    )
+    assertTrue(harness.coordinator.userLocationEnabled.value)
+
+    harness.coordinator.refreshLocationSettings()
+    runCurrent()
+
+    assertFalse(harness.coordinator.state.value.isLocationServicesEnabled)
+    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
+  }
+
+  @Test
+  fun isLocationDeniedCoversDeniedAndRestrictedOnly() {
+    assertFalse(PlacesUiState().isLocationDenied)
+    assertFalse(PlacesUiState(authorization = LocationAuthorization.Granted).isLocationDenied)
+    assertFalse(PlacesUiState(authorization = LocationAuthorization.NotDetermined).isLocationDenied)
+    assertTrue(PlacesUiState(authorization = LocationAuthorization.Denied).isLocationDenied)
+    assertTrue(PlacesUiState(authorization = LocationAuthorization.Restricted).isLocationDenied)
+  }
+
+  @Test
   fun customLocationSearchValidatesTheTrimmedQueryLength() = runTest {
     val harness = harness(preferences = prefsWithKrakow())
     runCurrent()
@@ -946,6 +1071,7 @@ private class StubLocationProvider : LocationProvider {
   private val updates = MutableSharedFlow<GeoLocation>(extraBufferCapacity = 8)
   private val locationEnabled = MutableStateFlow(true)
   private val authorization = MutableStateFlow<LocationAuthorization>(LocationAuthorization.Granted)
+  private var platformLocationEnabled = true
 
   var locationEnabledSubscriptions = 0
     private set
@@ -955,13 +1081,25 @@ private class StubLocationProvider : LocationProvider {
   }
 
   fun setLocationEnabled(enabled: Boolean) {
+    platformLocationEnabled = enabled
     locationEnabled.value = enabled
+  }
+
+  /** Mirrors `CLLocationManager.locationServicesEnabled()`: only observed on the next collection. */
+  fun setPlatformLocationEnabled(enabled: Boolean) {
+    platformLocationEnabled = enabled
+  }
+
+  fun setAuthorization(authorization: LocationAuthorization) {
+    this.authorization.value = authorization
   }
 
   override fun locationUpdates(): Flow<GeoLocation> = updates
 
-  override fun isLocationEnabled(): Flow<Boolean> = locationEnabled.onStart {
+  override fun isLocationEnabled(): Flow<Boolean> = flow {
     locationEnabledSubscriptions++
+    locationEnabled.value = platformLocationEnabled
+    emitAll(locationEnabled)
   }
 
   override val authorizationState: Flow<LocationAuthorization> = authorization

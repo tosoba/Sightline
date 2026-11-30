@@ -1,6 +1,7 @@
 package com.trm.sightline.core.domain.places
 
 import com.trm.sightline.core.common.RequestError
+import com.trm.sightline.core.common.location.LocationAuthorization
 import com.trm.sightline.core.common.location.LocationProvider
 import com.trm.sightline.core.common.toRequestError
 import com.trm.sightline.core.domain.AddressRepository
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -87,6 +89,13 @@ class PlacesCoordinator(
   private val _error = MutableStateFlow<RequestError?>(null)
   val error: StateFlow<RequestError?> = _error.asStateFlow()
 
+  private val _authorization =
+    MutableStateFlow<LocationAuthorization>(LocationAuthorization.NotDetermined)
+  val authorization: StateFlow<LocationAuthorization> = _authorization.asStateFlow()
+
+  private val _isLocationServicesEnabled = MutableStateFlow(true)
+  val isLocationServicesEnabled: StateFlow<Boolean> = _isLocationServicesEnabled.asStateFlow()
+
   val state: StateFlow<PlacesUiState> =
     combine(
         combine(
@@ -105,9 +114,10 @@ class PlacesCoordinator(
           _searchRadius,
           ::LocationStateSnapshot,
         ),
+        combine(_authorization, _isLocationServicesEnabled, ::LocationAvailabilitySnapshot),
         _lastMapPosition,
         _error,
-      ) { places, location, lastMapPosition, error ->
+      ) { places, location, availability, lastMapPosition, error ->
         PlacesUiState(
           places = places.places,
           allPlaces = places.allPlaces,
@@ -121,6 +131,8 @@ class PlacesCoordinator(
           searchRadius = location.searchRadius,
           lastMapPosition = lastMapPosition,
           error = error,
+          authorization = availability.authorization,
+          isLocationServicesEnabled = availability.isLocationServicesEnabled,
         )
       }
       .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = PlacesUiState())
@@ -139,6 +151,8 @@ class PlacesCoordinator(
     scope.launch { observeUserLocationEnabledPreference() }
     scope.launch { observeSearchRadiusPreference() }
     scope.launch { observeLastMapPositionPreference() }
+    scope.launch { observeAuthorization() }
+    scope.launch { observeUserLocationEnabledAvailability() }
     locationServicesJob = scope.launch { observeLocationServices() }
     scope.launch { observeUserLocation() }
   }
@@ -249,16 +263,41 @@ class PlacesCoordinator(
     }
   }
 
+  private suspend fun observeAuthorization() {
+    locationProvider.authorizationState.collect(::applyAuthorization)
+  }
+
+  /**
+   * Re-reads authorization whenever User Location is switched on. Android permission grants are not
+   * broadcast, so the provider's first emission can be stale by the time the user enables it.
+   */
+  private suspend fun observeUserLocationEnabledAvailability() {
+    _userLocationEnabled.collect { enabled ->
+      if (!enabled) return@collect
+      val authorization = locationProvider.authorizationState.firstOrNull()
+      if (authorization != null) applyAuthorization(authorization)
+    }
+  }
+
+  private fun applyAuthorization(authorization: LocationAuthorization) {
+    _authorization.value = authorization
+    if (_userLocationEnabled.value && authorization.isDeniedOrRestricted()) disableUserLocation()
+  }
+
   private suspend fun observeLocationServices() {
-    combine(locationProvider.isLocationEnabled(), _userLocationEnabled) { available, wanted ->
-        !available && wanted
+    combine(locationProvider.isLocationEnabled(), _userLocationEnabled) { enabled, wanted ->
+        enabled to wanted
       }
       .distinctUntilChanged()
-      .collect { shouldDisable ->
-        if (shouldDisable) {
-          writePreferences { userPreferencesRepository.setUserLocationEnabled(false) }
-        }
+      .collect { (enabled, wanted) ->
+        _isLocationServicesEnabled.value = enabled
+        if (!enabled && wanted) disableUserLocation()
       }
+  }
+
+  private fun disableUserLocation() {
+    if (!_userLocationEnabled.value) return
+    setUserLocationEnabled(false)
   }
 
   private suspend fun observeUserLocation() {
@@ -465,6 +504,9 @@ class PlacesCoordinator(
   private fun GeoLocation.hasSameCoordinates(other: GeoLocation): Boolean =
     latitude == other.latitude && longitude == other.longitude
 
+  private fun LocationAuthorization.isDeniedOrRestricted(): Boolean =
+    this == LocationAuthorization.Denied || this == LocationAuthorization.Restricted
+
   private companion object {
     val CATEGORY_TOGGLE_DEBOUNCE: Duration = 1.seconds
     val REQUEST_TIMEOUT: Duration = 35.seconds
@@ -491,4 +533,9 @@ private data class LocationStateSnapshot(
   val customLocationSearchResults: CustomLocationSearchState,
   val userLocationEnabled: Boolean,
   val searchRadius: PlaceSearchRadius,
+)
+
+private data class LocationAvailabilitySnapshot(
+  val authorization: LocationAuthorization,
+  val isLocationServicesEnabled: Boolean,
 )
