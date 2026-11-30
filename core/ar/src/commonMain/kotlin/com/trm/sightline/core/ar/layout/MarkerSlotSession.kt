@@ -27,7 +27,7 @@ data class MarkerSlotUpdate(
  *
  * Not thread-safe: drive it from the same thread as the renderer that owns it (Android's main
  * thread, iOS's main actor), mirroring [MarkerSlotAssignment] and
- * [com.trm.sightline.core.ar.math.ArProjection].
+ * [com.trm.sightline.core.ar.scene.ArSceneSession].
  */
 class MarkerSlotSession(
   private val locationReassignThresholdMeters: Float,

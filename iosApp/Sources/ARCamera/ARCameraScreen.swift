@@ -92,7 +92,7 @@ struct ARCameraScreen: View {
                     if toolbarsVisible && !camera.blurEnabled && camera.totalPages > 1 {
                         ARMarkerPagePicker(
                             currentPage: camera.currentPage,
-                            totalPages: camera.totalPages,
+                            pageWindow: camera.pageWindow,
                             onSelect: camera.selectPage
                         )
                         .transition(.opacity)
@@ -288,18 +288,8 @@ struct ARCameraScreen: View {
 /// at most three 1-based page numbers at a time, sliding with the current page.
 private struct ARMarkerPagePicker: View {
     let currentPage: Int
-    let totalPages: Int
+    let pageWindow: [Int]
     let onSelect: (Int) -> Void
-
-    private var pageWindow: [Int] {
-        MarkerPageWindow.shared
-            .compute(
-                currentPage: Int32(currentPage),
-                totalPages: Int32(totalPages),
-                maxVisiblePages: 3
-            )
-            .map { Int(truncating: $0) }
-    }
 
     var body: some View {
         VStack(spacing: 2) {

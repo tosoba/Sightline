@@ -17,7 +17,8 @@ struct ARPlacement: Identifiable, Equatable {
 }
 
 /// States the AR camera screen: owns the Metal renderer, the capture session, the motion source and
-/// the overlay layout. Main-thread confined, matching `ArProjection`'s scratch-state contract.
+/// the overlay layout. Main-thread confined, matching the shared scene session's scratch-state
+/// contract.
 @MainActor
 @Observable
 final class ARCameraModel {
@@ -27,8 +28,7 @@ final class ARCameraModel {
     let options: ARCameraLaunchOptions
 
     private let nearby: NearbyPlacesModel
-    private let projection = ArProjection()
-    private let tracker = ArOrientationTracker()
+    private let scene: ArSceneSession
     private let motion = ARCameraMotion()
     private let capture = ARCameraCapture()
 
@@ -48,12 +48,12 @@ final class ARCameraModel {
     private(set) var screenRotation: ScreenRotation = .rotation0
     private(set) var currentPage = 0
     private(set) var totalPages = 1
+    private(set) var pageWindow: [Int] = []
 
     /// Set by the Places & Location sheet owner whenever the sheet obscures the camera viewport.
     var sheetObscuresCamera = false {
         didSet {
             guard sheetObscuresCamera != oldValue else { return }
-            updateBlurState()
             recompute()
         }
     }
@@ -62,11 +62,8 @@ final class ARCameraModel {
     private var safeAreaInsets = EdgeInsets()
     private var overlayOrigin: CGPoint = .zero
     private var displayScale: CGFloat = 3
-    private var orientation: Orientation?
     private var cameraLocation: GeoLocation?
     private var lastHoleRects: [ARHoleRect] = []
-    private var lastDrawnIDs: Set<String> = []
-    private let slotSession = MarkerSlotSession()
     private let orientationObserver = ARWindowOrientationObserver()
     private var contrastingColor: (red: Float, green: Float, blue: Float)?
 
@@ -87,11 +84,15 @@ final class ARCameraModel {
         targetRows: 6
     )
     private static let cornerRadius: CGFloat = 16
-    private static let pitchLimitDegrees: Double = 45
 
     init(nearby: NearbyPlacesModel, options: ARCameraLaunchOptions = .current) {
         self.nearby = nearby
         self.options = options
+        scene = ArSceneSession(
+            layoutConfig: Self.layoutConfig,
+            cornerRadiusPx: Float(Self.cornerRadius),
+            maxVisiblePages: 3
+        )
         renderer = MTLCreateSystemDefaultDevice().flatMap { device in
             ARCameraRenderer(
                 device: device,
@@ -254,15 +255,13 @@ final class ARCameraModel {
     }
 
     func selectPage(_ page: Int) {
-        guard slotSession.selectPage(page: Int32(page)) else { return }
-        currentPage = Int(slotSession.currentPage)
+        guard scene.selectPage(page: Int32(page)) else { return }
         recompute()
     }
 
     /// Debug HUD affordance: forces full-frame blur the same way `-arForceBlur` does.
     func toggleBlur() {
         debugBlurForced.toggle()
-        updateBlurState()
         recompute()
     }
 
@@ -290,23 +289,16 @@ final class ARCameraModel {
     }
 
     private func apply(_ matrix: RotationMatrix) {
-        let next = tracker.update(rotationMatrix: matrix)
-        orientation = next
-        let pitchDegrees = Double(next.pitch) * 180 / .pi
-        let outOfRange = abs(pitchDegrees) > Self.pitchLimitDegrees
-        if outOfRange != pitchOutOfRange {
-            pitchOutOfRange = outOfRange
-        }
+        let next = scene.updateRotationMatrix(matrix: matrix)
         if options.debugHUD {
             func degrees(_ value: Double) -> String {
                 guard value.isFinite else { return "-" }
                 return String(format: "%.0f", value)
             }
             orientationText = "az \(degrees(Self.normalizedDegrees(Double(next.azimuth) * 180 / .pi)))"
-                + "  pitch \(degrees(pitchDegrees))"
+                + "  pitch \(degrees(Double(next.pitch) * 180 / .pi))"
                 + "  roll \(degrees(Double(next.roll) * 180 / .pi))"
         }
-        updateBlurState()
         recompute()
     }
 
@@ -339,77 +331,29 @@ final class ARCameraModel {
     // MARK: - Layout
 
     private func recompute() {
-        guard viewport.width > 0, viewport.height > 0 else { return }
-        let layout = markerLayout()
-        guard let location = cameraLocation, let orientation else {
-            totalPages = 1
-            apply(placements: [], layout: layout)
-            return
-        }
+        let frame = scene.evaluate(input: sceneInput())
+        pitchOutOfRange = frame.pitchOutOfRange
+        currentPage = Int(frame.currentPage)
+        totalPages = Int(frame.totalPages)
+        pageWindow = frame.pageWindow.map { Int(truncating: $0) }
+        updateBlurState()
 
-        projection.updateViewport(
-            widthPx: Int32(viewport.width.rounded()),
-            heightPx: Int32(viewport.height.rounded())
-        )
-        projection.updateCamera(
-            location: location,
-            orientation: orientation,
-            screenRotation: screenRotation
-        )
-
-        let places: [Place] = isSynthetic ? ARCameraSyntheticFixtures.places() : nearby.allPlaces
-        let candidates = places.map { Self.candidate(for: $0, camera: location) }
-        let update = slotSession.update(
-            povLocation: location,
-            targets: candidates.map(\.target),
-            geometry: layout,
-            screenRotation: screenRotation,
-            canvasWidth: Int32(viewport.width.rounded()),
-            canvasHeight: Int32(viewport.height.rounded()),
-            previouslyVisibleIds: lastDrawnIDs
-        )
-        currentPage = Int(update.currentPage)
-        totalPages = Int(update.totalPages)
-
-        guard !(pitchOutOfRange || sheetObscuresCamera) else {
-            apply(placements: [], layout: layout)
-            return
-        }
-
-        var placements: [ARPlacement] = []
-        for candidate in candidates {
-            guard let slot = update.slots[candidate.place.id],
-                  Int(slot.page) == currentPage else { continue }
-            let projected = projection.project(location: candidate.location)
-            guard projected.isInFront, projected.isDrawn else { continue }
-            let rect = projection.markerRect(
-                marker: projected,
-                widthPx: layout.markerWidth,
-                heightPx: layout.markerHeight,
-                cornerRadiusPx: Float(Self.cornerRadius)
-            )
-            let frame = CGRect(
-                x: CGFloat(rect.left),
-                y: CGFloat(slot.y) - CGFloat(layout.markerHeight) / 2,
-                width: CGFloat(rect.width),
-                height: CGFloat(rect.height)
-            )
-            guard frame.maxY > 0, frame.minY < viewport.height else { continue }
-            placements.append(
-                ARPlacement(
-                    id: candidate.place.id,
-                    name: candidate.place.name,
-                    category: candidate.place.category,
-                    distanceMeters: candidate.target.distance,
-                    rect: frame,
-                    cornerRadius: Self.cornerRadius
-                )
+        let mapped = frame.placements.map { placement in
+            ARPlacement(
+                id: placement.id,
+                name: placement.name,
+                category: placement.category,
+                distanceMeters: placement.distanceMeters,
+                rect: CGRect(
+                    x: CGFloat(placement.left),
+                    y: CGFloat(placement.top),
+                    width: CGFloat(placement.right - placement.left),
+                    height: CGFloat(placement.bottom - placement.top)
+                ),
+                cornerRadius: CGFloat(placement.cornerRadiusPx)
             )
         }
-
-        placements.sort { $0.distanceMeters < $1.distanceMeters }
-        lastDrawnIDs = Set(placements.map(\.id))
-        apply(placements: placements, layout: layout)
+        apply(placements: mapped, layout: frame.layout)
     }
 
     private func apply(placements: [ARPlacement], layout: MarkerLayoutGeometry) {
@@ -450,35 +394,31 @@ final class ARCameraModel {
         renderer?.setHoleRects(rects)
     }
 
-    private struct MarkerCandidate {
-        let place: Place
-        let location: GeoLocation
-        let target: MarkerSlotTarget
-    }
-
-    private func markerLayout() -> MarkerLayoutGeometry {
+    private func sceneInput() -> ArSceneInput {
         let usableWidth = max(0, viewport.width - safeAreaInsets.leading - safeAreaInsets.trailing)
         let usableHeight = max(0, viewport.height - safeAreaInsets.top - safeAreaInsets.bottom)
-        return MarkerLayoutCalculator.shared.calculate(
-            config: Self.layoutConfig,
+        let places: [ArScenePlace]
+        if isSynthetic {
+            places = ARCameraSyntheticFixtures.places().map { place in
+                ArScenePlace(
+                    place: place,
+                    altitudeOffsetMeters: ARCameraSyntheticFixtures.altitudeOffset(for: place)
+                )
+            }
+        } else {
+            places = nearby.allPlaces.map { ArScenePlace(place: $0, altitudeOffsetMeters: 0) }
+        }
+        return ArSceneInput(
+            viewportWidthPx: Int32(viewport.width.rounded()),
+            viewportHeightPx: Int32(viewport.height.rounded()),
             usableWidth: Float(usableWidth),
             usableHeight: Float(usableHeight),
-            topInset: Float(safeAreaInsets.top)
-        )
-    }
-
-    private static func candidate(for place: Place, camera: GeoLocation) -> MarkerCandidate {
-        let location = place.location.withAltitude(
-            altitude: camera.altitude + ARCameraSyntheticFixtures.altitudeOffset(for: place)
-        )
-        return MarkerCandidate(
-            place: place,
-            location: location,
-            target: MarkerSlotTarget(
-                id: place.id,
-                location: location,
-                distance: location.distanceTo(other: camera)
-            )
+            topInset: Float(safeAreaInsets.top),
+            screenRotation: screenRotation,
+            povLocation: cameraLocation,
+            places: places,
+            rotationMatrix: nil,
+            isObscured: sheetObscuresCamera
         )
     }
 
