@@ -21,7 +21,6 @@ data class ArScenePlacement(
   val cornerRadiusPx: Float,
 )
 
-/** Immutable snapshot of one evaluated AR frame. */
 data class ArSceneFrame(
   val orientation: Orientation?,
   val pitchOutOfRange: Boolean,

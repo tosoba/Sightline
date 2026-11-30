@@ -34,7 +34,6 @@ class ArSceneSession(
   private var orientation: Orientation? = null
   private var lastVisibleIds: Set<String> = emptySet()
 
-  /** Feeds one sensor sample through the orientation filter and returns the filtered pose. */
   fun updateRotationMatrix(matrix: RotationMatrix): Orientation {
     val next = tracker.update(matrix)
     orientation = next
