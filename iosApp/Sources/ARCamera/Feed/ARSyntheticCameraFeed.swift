@@ -7,14 +7,22 @@ final class ARSyntheticCameraFeed: ARCameraFeed {
     private let options: ARCameraLaunchOptions
     private let motion = ARCameraMotion()
 
-    var isSynthetic: Bool { true }
+    var isSynthetic: Bool {
+        true
+    }
+
     private(set) var statusText = MR.strings().synthetic_feed.localized
     var simulatedUnavailability: ARCameraUnavailability? {
         options.simulatedUnavailability?.unavailability
     }
 
-    var isCameraAvailable: Bool { false }
-    var isAuthorized: Bool { false }
+    var isCameraAvailable: Bool {
+        false
+    }
+
+    var isAuthorized: Bool {
+        false
+    }
 
     var onRotationMatrix: ((RotationMatrix) -> Void)?
     var onScreenRotation: ((ScreenRotation) -> Void)?

@@ -39,8 +39,8 @@ extension ARSimulatedUnavailability {
         switch self {
         case .permission: .permissionDenied
         case .configuration: .configurationFailed(
-            MR.strings().camera_session_unavailable.localized
-        )
+                MR.strings().camera_session_unavailable.localized
+            )
         }
     }
 }

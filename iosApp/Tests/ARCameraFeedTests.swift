@@ -1,9 +1,8 @@
 import Shared
-import Testing
 @testable import Sightline
+import Testing
 
 @MainActor
-@Suite
 struct ARCameraFeedTests {
     @Test
     func liveFeedProjectsPlacesAtTrueAltitude() {

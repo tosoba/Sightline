@@ -9,14 +9,22 @@ final class ARLiveCameraFeed: ARCameraFeed {
     private let motion = ARCameraMotion()
     private let orientationObserver = ARWindowOrientationObserver()
 
-    var isSynthetic: Bool { false }
+    var isSynthetic: Bool {
+        false
+    }
+
     private(set) var statusText = MR.strings().live_camera.localized
     var simulatedUnavailability: ARCameraUnavailability? {
         options.simulatedUnavailability?.unavailability
     }
 
-    var isCameraAvailable: Bool { ARCameraCapture.isCameraAvailable }
-    var isAuthorized: Bool { ARCameraCapture.isAuthorized }
+    var isCameraAvailable: Bool {
+        ARCameraCapture.isCameraAvailable
+    }
+
+    var isAuthorized: Bool {
+        ARCameraCapture.isAuthorized
+    }
 
     var onRotationMatrix: ((RotationMatrix) -> Void)?
     var onScreenRotation: ((ScreenRotation) -> Void)?

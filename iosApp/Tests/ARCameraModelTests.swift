@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 import Shared
-import Testing
 @testable import Sightline
+import Testing
 
 @MainActor
 @Observable
@@ -62,7 +62,6 @@ private final class FakeCameraFeed: ARCameraFeed {
 }
 
 @MainActor
-@Suite
 struct ARCameraModelTests {
     private let origin = GeoLocation(
         latitude: 50,
@@ -125,7 +124,9 @@ struct ARCameraModelTests {
 
     private func settle(_ condition: @MainActor () -> Bool) async {
         for _ in 0 ..< 100 {
-            if condition() { return }
+            if condition() {
+                return
+            }
             try? await Task.sleep(for: .milliseconds(2))
         }
     }

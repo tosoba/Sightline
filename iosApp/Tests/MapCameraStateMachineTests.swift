@@ -1,6 +1,6 @@
 import Shared
-import Testing
 @testable import Sightline
+import Testing
 
 struct MapCameraStateMachineTests {
     private let savedCamera = MapCameraPosition(

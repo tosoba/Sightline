@@ -1,8 +1,7 @@
 import Shared
-import Testing
 @testable import Sightline
+import Testing
 
-@Suite
 struct SharedStringsTests {
     @Test
     func placesSummaryJoinsTheSheetTitleAndTheSummary() {
@@ -31,7 +30,6 @@ struct SharedStringsTests {
     }
 }
 
-@Suite
 struct PlacesSummaryTests {
     @Test
     func aSingleCategoryReadsAsOneCategory() {
