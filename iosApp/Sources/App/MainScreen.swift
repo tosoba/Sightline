@@ -74,15 +74,11 @@ struct MainScreen: View {
             PlacesSheet(model: model, sheetDetent: $sheetDetent, path: $categoryPath)
         }
         .task {
-            model.refreshLocationServices()
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { await model.observeAuthorization() }
-                group.addTask { await model.observePreferences() }
-            }
+            await model.observe()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                model.refreshLocationServices()
+                model.refreshLocationSettings()
             }
         }
         .onChange(of: page) { _, _ in

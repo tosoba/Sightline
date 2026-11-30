@@ -10,7 +10,6 @@ struct PlacesSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isSearchFocused: Bool
-    @State private var searchText = ""
     @State private var showsSettingsAlert = false
 
     private var isSearchMode: Bool {
@@ -58,19 +57,6 @@ struct PlacesSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Enable location access in Settings to use your current location.")
-        }
-        .onAppear {
-            searchText = model.customLocationAddress
-            if model.authorization == .denied || model.authorization == .restricted,
-               model.userLocationEnabled
-            {
-                model.setUserLocationEnabled(false)
-            }
-        }
-        .onChange(of: model.customLocationAddress) { _, address in
-            if searchText != address {
-                searchText = address
-            }
         }
         .onChange(of: isSearchFocused) { _, focused in
             if focused {
@@ -163,9 +149,8 @@ struct PlacesSheet: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("location-search-field")
-            if isSearchFocused && !searchText.isEmpty {
+            if isSearchFocused && !model.customLocationAddress.isEmpty {
                 Button {
-                    searchText = ""
                     model.setCustomLocationAddress("")
                 } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -187,12 +172,8 @@ struct PlacesSheet: View {
 
     private var addressBinding: Binding<String> {
         Binding(
-            get: { searchText },
-            set: { newValue in
-                searchText = newValue
-                guard newValue != model.customLocationAddress else { return }
-                model.setCustomLocationAddress(newValue)
-            }
+            get: { model.customLocationAddress },
+            set: { model.setCustomLocationAddress($0) }
         )
     }
 
@@ -278,9 +259,7 @@ struct PlacesSheet: View {
             model.setUserLocationEnabled(false)
             return
         }
-        if model.authorization == .denied || model.authorization == .restricted
-            || model.isLocationServicesDisabled
-        {
+        if model.isLocationDenied || model.isLocationServicesDisabled {
             showsSettingsAlert = true
             return
         }

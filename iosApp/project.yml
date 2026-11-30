@@ -68,6 +68,28 @@ targets:
             -Pmoko.resources.ARCHS="$ARCHS" \
             -Pmoko.resources.BUILT_PRODUCTS_DIR="$BUILT_PRODUCTS_DIR" \
             -Pmoko.resources.CONTENTS_FOLDER_PATH="$CONTENTS_FOLDER_PATH"
+  iosAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: iosApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.trm.sightline.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Sightline.app/Sightline
+        BUNDLE_LOADER: $(TEST_HOST)
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        SWIFT_VERSION: "5.0"
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -framework
+          - Shared
   iosAppUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -92,5 +114,6 @@ schemes:
     test:
       config: Debug
       targets:
+        - iosAppTests
         - iosAppUITests
 
