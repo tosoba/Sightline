@@ -16,6 +16,7 @@ import com.trm.sightline.core.model.PlaceSearchRadius
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -25,7 +26,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -166,13 +169,75 @@ class SightlineSharedTest {
   }
 
   @Test
-  fun authorizationStateAndLocationEnabledExposeTheLocationProvider() = runTest {
+  fun consolidatedStateReflectsLocationAuthorization() = runTest {
     installTestMain()
     val location = FakeLocationProvider()
     val shared = shared(location = location)
+    val coordinator = shared.placesCoordinator
+    runCurrent()
 
-    assertEquals(LocationAuthorization.Granted, shared.authorizationState.first())
-    assertEquals(true, shared.locationEnabled.first())
+    assertEquals(LocationAuthorization.Granted, coordinator.state.value.authorization)
+    assertFalse(coordinator.state.value.isLocationDenied)
+
+    location.setAuthorization(LocationAuthorization.Denied)
+    runCurrent()
+
+    assertEquals(LocationAuthorization.Denied, coordinator.state.value.authorization)
+    assertTrue(coordinator.state.value.isLocationDenied)
+  }
+
+  @Test
+  fun deniedAuthorizationAutomaticallyDisablesUserLocation() = runTest {
+    installTestMain()
+    val preferences = FakeUserPreferencesRepository(userLocationEnabled = true)
+    val location = FakeLocationProvider()
+    val coordinator = shared(preferences = preferences, location = location).placesCoordinator
+    runCurrent()
+    assertTrue(coordinator.state.value.userLocationEnabled)
+
+    location.setAuthorization(LocationAuthorization.Denied)
+    runCurrent()
+
+    assertFalse(coordinator.state.value.userLocationEnabled)
+    assertEquals(false, preferences.getUserLocationEnabled().first())
+  }
+
+  @Test
+  fun restrictedAuthorizationAutomaticallyDisablesUserLocation() = runTest {
+    installTestMain()
+    val preferences = FakeUserPreferencesRepository(userLocationEnabled = true)
+    val location = FakeLocationProvider()
+    val coordinator = shared(preferences = preferences, location = location).placesCoordinator
+    runCurrent()
+    assertTrue(coordinator.state.value.userLocationEnabled)
+
+    location.setAuthorization(LocationAuthorization.Restricted)
+    runCurrent()
+
+    assertFalse(coordinator.state.value.userLocationEnabled)
+    assertEquals(false, preferences.getUserLocationEnabled().first())
+  }
+
+  @Test
+  fun refreshLocationSettingsReReadsLocationServices() = runTest {
+    installTestMain()
+    val location = FakeLocationProvider()
+    val shared = shared(location = location)
+    val coordinator = shared.placesCoordinator
+    runCurrent()
+    assertTrue(coordinator.state.value.isLocationServicesEnabled)
+
+    location.setPlatformLocationEnabled(false)
+    runCurrent()
+    assertTrue(
+      coordinator.state.value.isLocationServicesEnabled,
+      "A platform-only change should stay invisible until the flow is collected again.",
+    )
+
+    coordinator.refreshLocationSettings()
+    runCurrent()
+
+    assertFalse(coordinator.state.value.isLocationServicesEnabled)
   }
 
   @Test
@@ -290,17 +355,30 @@ private class FakeUserPreferencesRepository(
 private class FakeLocationProvider : LocationProvider {
   private val updates = MutableSharedFlow<GeoLocation>(extraBufferCapacity = 8)
   private val locationEnabled = MutableStateFlow(true)
+  private val authorization = MutableStateFlow<LocationAuthorization>(LocationAuthorization.Granted)
+  private var platformLocationEnabled = true
 
   fun emit(location: GeoLocation) {
     updates.tryEmit(location)
   }
 
+  fun setAuthorization(authorization: LocationAuthorization) {
+    this.authorization.value = authorization
+  }
+
+  /** Mirrors `CLLocationManager.locationServicesEnabled()`: only observed on the next collection. */
+  fun setPlatformLocationEnabled(enabled: Boolean) {
+    platformLocationEnabled = enabled
+  }
+
   override fun locationUpdates(): Flow<GeoLocation> = updates
 
-  override fun isLocationEnabled(): Flow<Boolean> = locationEnabled
+  override fun isLocationEnabled(): Flow<Boolean> = flow {
+    locationEnabled.value = platformLocationEnabled
+    emitAll(locationEnabled)
+  }
 
-  override val authorizationState: Flow<LocationAuthorization> =
-    MutableStateFlow(LocationAuthorization.Granted)
+  override val authorizationState: Flow<LocationAuthorization> = authorization
 
   override suspend fun checkLocationSettings(): LocationSettingsState =
     LocationSettingsState.Enabled

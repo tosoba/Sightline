@@ -1,16 +1,13 @@
 package com.trm.sightline.shared
 
-import com.trm.sightline.core.common.location.LocationAuthorization
 import com.trm.sightline.core.common.location.LocationProvider
 import com.trm.sightline.core.domain.AddressRepository
 import com.trm.sightline.core.domain.PlacesRepository
 import com.trm.sightline.core.domain.UserPreferencesRepository
 import com.trm.sightline.core.domain.places.PlacesCoordinator
 import dev.zacsweers.metro.createGraphFactory
-import kotlinx.coroutines.flow.Flow
 
-class SightlineShared
-internal constructor(
+class SightlineShared(
   private val placesRepository: PlacesRepository,
   private val addressRepository: AddressRepository,
   private val locationProvider: LocationProvider,
@@ -24,10 +21,6 @@ internal constructor(
       locationProvider = locationProvider,
     )
   }
-
-  val authorizationState: Flow<LocationAuthorization> = locationProvider.authorizationState
-
-  val locationEnabled: Flow<Boolean> = locationProvider.isLocationEnabled()
 
   /**
    * Restores every shared preference to its default through the real repository. The iOS host calls
