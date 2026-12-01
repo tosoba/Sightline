@@ -40,14 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.trm.sightline.core.common.R as commonR
 import com.trm.sightline.core.common.util.formattedDistance
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
@@ -55,12 +53,14 @@ import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.ui.AdaptiveSheetScaffold
 import com.trm.sightline.core.ui.MapCameraAnimateToBoundingBoxEffect
 import com.trm.sightline.core.ui.MapPreview
+import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.R as uiR
 import com.trm.sightline.core.resources.MR
+import com.trm.sightline.core.resources.open_in_google_maps
+import com.trm.sightline.core.resources.back
 import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.resources.label
 import com.trm.sightline.core.resources.places_count
-import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.rememberMapPlaceState
 import com.trm.sightline.core.ui.rememberMapPlacesBoundingBox
 import com.trm.sightline.core.ui.toCameraPadding
@@ -161,7 +161,7 @@ fun SharedTransitionScope.PlaceCategoryScreen(
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(commonR.string.back),
+            contentDescription = MR.strings.back.localized(),
           )
         }
       }
@@ -286,7 +286,7 @@ private fun PlaceListItem(place: Place, location: GeoLocation?, onClick: () -> U
     ) {
       Icon(
         painter = painterResource(uiR.drawable.google_maps),
-        contentDescription = stringResource(commonR.string.open_in_google_maps),
+        contentDescription = MR.strings.open_in_google_maps.localized(),
         modifier = Modifier.size(24.dp),
       )
     }
