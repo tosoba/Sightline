@@ -1,11 +1,6 @@
 package com.trm.sightline
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.trm.sightline.core.common.location.LocationProvider
-import com.trm.sightline.core.domain.AddressRepository
-import com.trm.sightline.core.domain.PlacesRepository
-import com.trm.sightline.core.domain.UserPreferencesRepository
 import com.trm.sightline.core.domain.places.PlacesCoordinator
 import com.trm.sightline.core.domain.places.PlacesUiState
 import com.trm.sightline.core.model.CustomLocation
@@ -22,21 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @Inject
-class MainViewModel(
-  locationProvider: LocationProvider,
-  placesRepository: PlacesRepository,
-  addressRepository: AddressRepository,
-  userPreferencesRepository: UserPreferencesRepository,
-) : ViewModel() {
-  private val coordinator =
-    PlacesCoordinator(
-      placesRepository = placesRepository,
-      addressRepository = addressRepository,
-      userPreferencesRepository = userPreferencesRepository,
-      locationProvider = locationProvider,
-      scope = viewModelScope,
-    )
-
+class MainViewModel(private val coordinator: PlacesCoordinator) : ViewModel() {
   val state: StateFlow<PlacesUiState> = coordinator.state
 
   fun onTogglePlaceCategory(category: PlaceCategory) {
