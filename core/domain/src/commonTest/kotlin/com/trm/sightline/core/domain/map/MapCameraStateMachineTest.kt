@@ -206,6 +206,24 @@ class MapCameraStateMachineTest {
   }
 
   @Test
+  fun `a saved camera arriving after a fit does not snap the camera back`() {
+    val a = place("a", 10.0, 20.0)
+    val b = place("b", 30.0, 40.0)
+    val machine = MapCameraStateMachine(MapCameraPurpose.Main)
+
+    machine.updatePlaces(listOf(a, b))
+    machine.styleDidLoad()
+    assertTrue(machine.updatePlaces(emptyList()).isEmpty())
+
+    assertTrue(machine.updateLastMapPosition(savedCamera).isEmpty())
+
+    assertEquals(
+      listOf(MapCameraCommand.FitBounds(south = 9.0, west = 19.0, north = 31.0, east = 41.0)),
+      machine.updatePlaces(listOf(a, b)),
+    )
+  }
+
+  @Test
   fun `a style reload keeps the established camera and fitted places`() {
     val a = place("a", 10.0, 20.0)
     val b = place("b", 30.0, 40.0)
