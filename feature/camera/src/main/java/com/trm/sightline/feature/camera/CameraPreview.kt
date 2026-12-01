@@ -218,7 +218,7 @@ private fun rememberOpenGLRenderer(preview: Preview?, viewStub: ViewStub?): Open
   return openGLRenderer
 }
 
-suspend fun Context.initCameraPreview(
+private suspend fun Context.initCameraPreview(
   lifecycleOwner: LifecycleOwner,
   @ImageOutputConfig.RotationValue rotation: Int,
 ): Preview {
