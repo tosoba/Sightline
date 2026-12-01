@@ -83,12 +83,6 @@ class IosLocationProvider : LocationProvider {
 
   override val authorizationState: Flow<LocationAuthorization> = authorization.asStateFlow()
 
-  override suspend fun checkLocationSettings(): LocationSettingsState =
-    if (CLLocationManager.locationServicesEnabled()) {
-      LocationSettingsState.Enabled
-    } else {
-      LocationSettingsState.Disabled
-    }
 
   private companion object {
     const val DISTANCE_FILTER_METERS = 10.0

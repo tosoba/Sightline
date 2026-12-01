@@ -14,8 +14,6 @@ import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
-import com.trm.sightline.core.common.util.CheckLocationSettingsResult
-import com.trm.sightline.core.common.util.checkLocationSettings
 import com.trm.sightline.core.model.GeoLocation
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -75,10 +73,4 @@ class AndroidLocationProvider(private val context: Context) : LocationProvider {
     )
   }
 
-  override suspend fun checkLocationSettings(): LocationSettingsState =
-    when (context.checkLocationSettings()) {
-      CheckLocationSettingsResult.Enabled -> LocationSettingsState.Enabled
-      is CheckLocationSettingsResult.DisabledResolvable,
-      CheckLocationSettingsResult.DisabledNonResolvable -> LocationSettingsState.Disabled
-    }
 }
