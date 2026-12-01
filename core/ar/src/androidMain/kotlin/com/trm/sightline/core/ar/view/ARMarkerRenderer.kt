@@ -18,14 +18,11 @@ import com.trm.sightline.core.ar.scene.ArSceneFrame
 import com.trm.sightline.core.ar.scene.ArSceneInput
 import com.trm.sightline.core.ar.scene.ArScenePlacement
 import com.trm.sightline.core.ar.scene.ArSceneSession
-import com.trm.sightline.core.ar.util.bottomSheetHeightPx
 import com.trm.sightline.core.ar.util.cameraPreviewVerticalPaddingPx
 import com.trm.sightline.core.ar.util.dpToPx
 import com.trm.sightline.core.ar.util.drawMultilineText
 import com.trm.sightline.core.ar.util.markerClipRight
-import com.trm.sightline.core.ar.util.navigationBarsBottomInsetPx
 import com.trm.sightline.core.ar.util.spToPx
-import com.trm.sightline.core.ar.util.statusBarTopInsetPx
 import com.trm.sightline.core.common.util.formatMarkerDistance
 import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.resources.icon
@@ -92,7 +89,7 @@ class ARMarkerRenderer(private val context: Context) {
     val frame =
       sceneSession.evaluate(
         if (restoredVisibleIds.isEmpty()) input
-        else input.copy(previouslyVisibleIds = restoredVisibleIds)
+        else input.copy(previouslyVisibleIds = restoredVisibleIds),
       )
     _arSceneFrame.value = frame
 

@@ -69,6 +69,8 @@ multiplatformResources {
 
 // The copy task writes into the app bundle Xcode is assembling, which lives outside this project,
 // so Gradle cannot see that the destination changed and would skip the copy as up-to-date.
-tasks.matching { it.name == "copyFrameworkResourcesToApp" }.configureEach {
-  outputs.upToDateWhen { false }
-}
+tasks
+  .matching { it.name == "copyFrameworkResourcesToApp" }
+  .configureEach {
+    outputs.upToDateWhen { false }
+  }

@@ -71,7 +71,11 @@ class ArSceneSession(
         currentPage = slotSession.currentPage,
         totalPages = slotSession.totalPages,
         pageWindow =
-          MarkerPageWindow.compute(slotSession.currentPage, slotSession.totalPages, maxVisiblePages),
+          MarkerPageWindow.compute(
+            currentPage = slotSession.currentPage,
+            totalPages = slotSession.totalPages,
+            maxVisiblePages = maxVisiblePages,
+          ),
         placements = placements,
       )
 

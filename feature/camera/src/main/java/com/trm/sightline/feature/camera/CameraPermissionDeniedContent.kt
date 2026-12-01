@@ -18,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trm.sightline.core.resources.MR
-import com.trm.sightline.core.resources.grant_camera_permission
 import com.trm.sightline.core.resources.camera_access_denied
+import com.trm.sightline.core.resources.grant_camera_permission
 import com.trm.sightline.core.ui.localized
 
 @Composable

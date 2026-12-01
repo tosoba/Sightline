@@ -60,14 +60,14 @@ import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.resources.MR
-import com.trm.sightline.core.resources.osm_attribution
-import com.trm.sightline.core.resources.my_location
 import com.trm.sightline.core.resources.back
 import com.trm.sightline.core.resources.enter_location_placeholder
 import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.resources.loading_location
 import com.trm.sightline.core.resources.loading_location_address
 import com.trm.sightline.core.resources.location_address_not_found
+import com.trm.sightline.core.resources.my_location
+import com.trm.sightline.core.resources.osm_attribution
 import com.trm.sightline.core.resources.query_too_short
 import com.trm.sightline.core.resources.start_typing_to_search
 import com.trm.sightline.core.ui.localized
@@ -136,12 +136,11 @@ fun SharedTransitionScope.PlacesContent(
         placeholder = {
           Text(
             when {
-                !userLocationEnabled -> MR.strings.enter_location_placeholder
-                activeLocation == null -> MR.strings.loading_location
-                locationAddress is LocationAddressState.Loading -> MR.strings.loading_location_address
-                else -> MR.strings.location_address_not_found
-              }
-              .localized(),
+              !userLocationEnabled -> MR.strings.enter_location_placeholder
+              activeLocation == null -> MR.strings.loading_location
+              locationAddress is LocationAddressState.Loading -> MR.strings.loading_location_address
+              else -> MR.strings.location_address_not_found
+            }.localized(),
           )
         },
         leadingIcon = {

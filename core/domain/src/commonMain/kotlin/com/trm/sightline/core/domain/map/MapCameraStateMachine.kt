@@ -68,7 +68,10 @@ class MapCameraStateMachine(private val purpose: MapCameraPurpose) {
     get() = styleLoaded
 
   val canReportCameraChange: Boolean
-    get() = purpose == MapCameraPurpose.Main && styleLoaded && (hasRestoredInitialCamera || hasFittedPlaces)
+    get() =
+      purpose == MapCameraPurpose.Main &&
+        styleLoaded &&
+        (hasRestoredInitialCamera || hasFittedPlaces)
 
   fun styleWillLoad() {
     styleLoaded = false
@@ -80,10 +83,11 @@ class MapCameraStateMachine(private val purpose: MapCameraPurpose) {
 
     val commands = mutableListOf<MapCameraCommand>()
     val savedPosition = lastMapPosition
-    if (purpose == MapCameraPurpose.Main &&
-      !hasRestoredInitialCamera &&
-      !hasFittedPlaces &&
-      savedPosition != null
+    if (
+      purpose == MapCameraPurpose.Main &&
+        !hasRestoredInitialCamera &&
+        !hasFittedPlaces &&
+        savedPosition != null
     ) {
       commands += MapCameraCommand.RestoreCamera(savedPosition)
       hasRestoredInitialCamera = true
@@ -100,10 +104,11 @@ class MapCameraStateMachine(private val purpose: MapCameraPurpose) {
   fun updateLastMapPosition(position: MapCameraPosition?): List<MapCameraCommand> {
     if (position == null) return emptyList()
     lastMapPosition = position
-    if (purpose != MapCameraPurpose.Main ||
-      !styleLoaded ||
-      hasRestoredInitialCamera ||
-      hasFittedPlaces
+    if (
+      purpose != MapCameraPurpose.Main ||
+        !styleLoaded ||
+        hasRestoredInitialCamera ||
+        hasFittedPlaces
     ) {
       return emptyList()
     }
@@ -156,9 +161,8 @@ class MapCameraStateMachine(private val purpose: MapCameraPurpose) {
     if (purpose != MapCameraPurpose.Category) return emptyList()
 
     val applied = lastAppliedFocus
-    if (applied != null &&
-      applied.latitude == focus.latitude &&
-      applied.longitude == focus.longitude
+    if (
+      applied != null && applied.latitude == focus.latitude && applied.longitude == focus.longitude
     ) {
       return emptyList()
     }
@@ -176,7 +180,9 @@ class MapCameraStateMachine(private val purpose: MapCameraPurpose) {
     val first = places.first()
     val bounds = GeoBounds.paddedAround(places, percentageIncrease = 0.1)
     val isDegenerate =
-      bounds == null || (bounds.north - bounds.south < DEGENERATE_SPAN && bounds.east - bounds.west < DEGENERATE_SPAN)
+      bounds == null ||
+        (bounds.north - bounds.south < DEGENERATE_SPAN &&
+          bounds.east - bounds.west < DEGENERATE_SPAN)
 
     if (places.size == 1 || bounds == null || isDegenerate) {
       return MapCameraCommand.CenterOn(first.location, animated = false)

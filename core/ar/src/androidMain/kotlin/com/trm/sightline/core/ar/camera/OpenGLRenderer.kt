@@ -69,14 +69,15 @@ class OpenGLRenderer {
   private var frameUpdateListener: Pair<Executor, (Long) -> Unit>? = null
 
   private val activeStreamStateObserver = AtomicReference<PreviewStreamStateObserver?>()
-  private val previewStreamStateFlow = MutableStateFlow(StreamState.IDLE)
   val previewStreamStates: Flow<StreamState>
-    get() = previewStreamStateFlow
+    field = MutableStateFlow(StreamState.IDLE)
 
-  private val oglFatalErrorsSharedFlow =
-    MutableSharedFlow<Unit>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   val oglFatalErrorsFlow: Flow<Unit>
-    get() = oglFatalErrorsSharedFlow
+    field =
+      MutableSharedFlow<Unit>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+      )
 
   @Volatile private var markerRectFsSnapshot: List<RoundedRectF> = emptyList()
   @Volatile private var otherRectFsSnapshot: List<RoundedRectF> = emptyList()
@@ -157,7 +158,7 @@ class OpenGLRenderer {
         else SurfaceViewRenderSurface()
       previewStub.post { renderSurface.inflateWith(previewStub, this) }
       val streamStateObserver =
-        PreviewStreamStateObserver(camera.cameraInfoInternal, previewStreamStateFlow, renderSurface)
+        PreviewStreamStateObserver(camera.cameraInfoInternal, previewStreamStates, renderSurface)
       camera.cameraState.addObserver(
         ContextCompat.getMainExecutor(previewStub.context),
         streamStateObserver,
@@ -566,7 +567,7 @@ class OpenGLRenderer {
       action()
     } catch (ex: Exception) {
       Timber.tag(TAG).e(ex)
-      oglFatalErrorsSharedFlow.tryEmit(Unit)
+      oglFatalErrorsFlow.tryEmit(Unit)
       null
     }
 }

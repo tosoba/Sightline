@@ -106,11 +106,23 @@ class UserPreferencesLocalRepositoryTest {
     val repository = repository(UserPreferences())
 
     repository.setLastMapPosition(
-      MapCameraPosition(latitude = 48.85, longitude = 2.29, zoom = 15.0, bearing = 10.0, pitch = 0.0),
+      MapCameraPosition(
+        latitude = 48.85,
+        longitude = 2.29,
+        zoom = 15.0,
+        bearing = 10.0,
+        pitch = 0.0,
+      ),
     )
 
     assertEquals(
-      MapCameraPosition(latitude = 48.85, longitude = 2.29, zoom = 15.0, bearing = 10.0, pitch = 0.0),
+      MapCameraPosition(
+        latitude = 48.85,
+        longitude = 2.29,
+        zoom = 15.0,
+        bearing = 10.0,
+        pitch = 0.0,
+      ),
       repository.getLastMapPosition().first(),
     )
   }
@@ -144,7 +156,13 @@ class UserPreferencesLocalRepositoryTest {
       CustomLocation(latitude = 48.85, longitude = 2.29, address = "Paris", timestamp = 0),
     )
     repository.setLastMapPosition(
-      MapCameraPosition(latitude = 48.85, longitude = 2.29, zoom = 15.0, bearing = 10.0, pitch = 0.0),
+      MapCameraPosition(
+        latitude = 48.85,
+        longitude = 2.29,
+        zoom = 15.0,
+        bearing = 10.0,
+        pitch = 0.0,
+      ),
     )
 
     repository.reset()

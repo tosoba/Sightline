@@ -72,5 +72,4 @@ class AndroidLocationProvider(private val context: Context) : LocationProvider {
       },
     )
   }
-
 }

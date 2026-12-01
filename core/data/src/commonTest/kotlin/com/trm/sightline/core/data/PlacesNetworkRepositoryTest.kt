@@ -20,8 +20,7 @@ class PlacesNetworkRepositoryTest {
   @Test
   fun `fetchPlaces expands every category osm tag and converts the radius to kilometres`() =
     runTest {
-      val (repository, requests) =
-        repository("""{"type":"FeatureCollection","features":[]}""")
+      val (repository, requests) = repository("""{"type":"FeatureCollection","features":[]}""")
 
       repository.fetchPlaces(
         category = PlaceCategory.Health,

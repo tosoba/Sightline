@@ -72,7 +72,8 @@ class ArSceneSessionTest {
   private fun scene(
     config: MarkerLayoutConfig = this.config,
     maxVisiblePages: Int = 3,
-  ): ArSceneSession = ArSceneSession(config, cornerRadiusPx = 16f, maxVisiblePages = maxVisiblePages)
+  ): ArSceneSession =
+    ArSceneSession(config, cornerRadiusPx = 16f, maxVisiblePages = maxVisiblePages)
 
   private fun place(id: String, bearingDegrees: Double, meters: Double): Place {
     val bearing = bearingDegrees * PI / 180.0
@@ -86,7 +87,11 @@ class ArSceneSessionTest {
   }
 
   private fun north(meters: Double): GeoLocation =
-    GeoLocation(latitude = camera.latitude + meters / METERS_PER_DEGREE, longitude = camera.longitude, altitude = camera.altitude)
+    GeoLocation(
+      latitude = camera.latitude + meters / METERS_PER_DEGREE,
+      longitude = camera.longitude,
+      altitude = camera.altitude,
+    )
 
   private fun input(
     places: List<ArScenePlace>,
@@ -120,7 +125,13 @@ class ArSceneSessionTest {
   @Test
   fun `a place dead ahead lands in the first slot with the computed layout`() {
     val frame =
-      scene().evaluate(input(places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))), rotationMatrix = uprightFacing(0.0)))
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            rotationMatrix = uprightFacing(0.0),
+          ),
+        )
 
     assertEquals(200f, frame.layout.markerWidth)
     assertEquals(100f, frame.layout.markerHeight)
@@ -145,7 +156,8 @@ class ArSceneSessionTest {
     val near = ArScenePlace(place("near", 0.0, 100.0))
     val far = ArScenePlace(place("far", 0.0, 200.0))
 
-    val frame = scene().evaluate(input(places = listOf(far, near), rotationMatrix = uprightFacing(0.0)))
+    val frame =
+      scene().evaluate(input(places = listOf(far, near), rotationMatrix = uprightFacing(0.0)))
 
     val byId = frame.placements.associateBy { it.id }
     assertEquals(2, frame.placements.size)
@@ -158,7 +170,8 @@ class ArSceneSessionTest {
     val near = ArScenePlace(place("near", -8.0, 60.0))
     val far = ArScenePlace(place("far", 8.0, 160.0))
 
-    val frame = scene().evaluate(input(places = listOf(far, near), rotationMatrix = uprightFacing(0.0)))
+    val frame =
+      scene().evaluate(input(places = listOf(far, near), rotationMatrix = uprightFacing(0.0)))
 
     assertEquals(listOf("near", "far"), frame.placements.map { it.id })
     assertTrue(frame.placements[0].distanceMeters < frame.placements[1].distanceMeters)
@@ -167,12 +180,13 @@ class ArSceneSessionTest {
   @Test
   fun `pitching beyond the shared limit suppresses placements but keeps layout and pages`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          rotationMatrix = pitchedDownFacing(0.0, 50.0 * PI / 180.0),
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            rotationMatrix = pitchedDownFacing(0.0, 50.0 * PI / 180.0),
+          ),
         )
-      )
 
     assertTrue(frame.pitchOutOfRange)
     assertTrue(frame.placements.isEmpty())
@@ -183,12 +197,13 @@ class ArSceneSessionTest {
   @Test
   fun `pitching within the shared limit keeps placements`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          rotationMatrix = pitchedDownFacing(0.0, 30.0 * PI / 180.0),
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            rotationMatrix = pitchedDownFacing(0.0, 30.0 * PI / 180.0),
+          ),
         )
-      )
 
     assertFalse(frame.pitchOutOfRange)
     assertEquals(1, frame.placements.size)
@@ -197,13 +212,14 @@ class ArSceneSessionTest {
   @Test
   fun `an obscured viewport suppresses placements`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          rotationMatrix = uprightFacing(0.0),
-          isObscured = true,
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            rotationMatrix = uprightFacing(0.0),
+            isObscured = true,
+          ),
         )
-      )
 
     assertTrue(frame.placements.isEmpty())
   }
@@ -211,13 +227,14 @@ class ArSceneSessionTest {
   @Test
   fun `no active location suppresses placements but keeps layout`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          povLocation = null,
-          rotationMatrix = uprightFacing(0.0),
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            povLocation = null,
+            rotationMatrix = uprightFacing(0.0),
+          ),
         )
-      )
 
     assertTrue(frame.placements.isEmpty())
     assertEquals(200f, frame.layout.markerWidth)
@@ -234,12 +251,13 @@ class ArSceneSessionTest {
   @Test
   fun `a place behind the camera is not placed`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("behind", 180.0, 100.0))),
-          rotationMatrix = uprightFacing(0.0),
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("behind", 180.0, 100.0))),
+            rotationMatrix = uprightFacing(0.0),
+          ),
         )
-      )
 
     assertTrue(frame.placements.isEmpty())
   }
@@ -247,15 +265,16 @@ class ArSceneSessionTest {
   @Test
   fun `a slot pushed below the viewport is clipped`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          rotationMatrix = uprightFacing(0.0),
-          viewportHeightPx = 100,
-          usableHeight = 100f,
-          topInset = 100f,
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            rotationMatrix = uprightFacing(0.0),
+            viewportHeightPx = 100,
+            usableHeight = 100f,
+            topInset = 100f,
+          ),
         )
-      )
 
     assertTrue(frame.placements.isEmpty())
   }
@@ -263,12 +282,13 @@ class ArSceneSessionTest {
   @Test
   fun `an explicit orientation drives the frame without a rotation matrix`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          orientation = Orientation(azimuth = 0f),
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            orientation = Orientation(azimuth = 0f),
+          ),
         )
-      )
 
     assertNotNull(frame.orientation)
     assertEquals(0f, frame.orientation.azimuth)
@@ -279,12 +299,13 @@ class ArSceneSessionTest {
   @Test
   fun `an explicit orientation beyond the shared pitch limit suppresses placements`() {
     val frame =
-      scene().evaluate(
-        input(
-          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
-          orientation = Orientation(pitch = (50.0 * PI / 180.0).toFloat()),
+      scene()
+        .evaluate(
+          input(
+            places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+            orientation = Orientation(pitch = (50.0 * PI / 180.0).toFloat()),
+          ),
         )
-      )
 
     assertTrue(frame.pitchOutOfRange)
     assertTrue(frame.placements.isEmpty())
@@ -300,7 +321,7 @@ class ArSceneSessionTest {
         input(
           places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
           orientation = Orientation(azimuth = 0f),
-        )
+        ),
       )
 
     assertEquals(0f, frame.orientation?.azimuth)
@@ -321,7 +342,7 @@ class ArSceneSessionTest {
           usableWidth = 400f,
           usableHeight = 800f,
           topInset = 0f,
-        )
+        ),
       )
     val landscape =
       session.evaluate(
@@ -332,7 +353,7 @@ class ArSceneSessionTest {
           usableWidth = 900f,
           usableHeight = 300f,
           topInset = 0f,
-        )
+        ),
       )
 
     assertEquals(6, portrait.layout.rows)
@@ -345,10 +366,11 @@ class ArSceneSessionTest {
 
   @Test
   fun `restoring previously visible ids follows their page on the first frame`() {
-    val frame = scene(config = pagedConfig).let { session ->
-      session.updateRotationMatrix(uprightFacing(0.0))
-      session.evaluate(pagedInput(pages = 3, previouslyVisibleIds = setOf("p3")))
-    }
+    val frame =
+      scene(config = pagedConfig).let { session ->
+        session.updateRotationMatrix(uprightFacing(0.0))
+        session.evaluate(pagedInput(pages = 3, previouslyVisibleIds = setOf("p3")))
+      }
 
     assertEquals(2, frame.currentPage)
     assertEquals(listOf("p3"), frame.placements.map { it.id })
@@ -439,8 +461,10 @@ class ArSceneSessionTest {
     session.updateRotationMatrix(rolledFacing(0.0, 0.3))
     val base = place("ahead", 0.0, 100.0)
 
-    val ground = session.evaluate(input(places = listOf(ArScenePlace(base, 0.0)))).placements.single()
-    val raised = session.evaluate(input(places = listOf(ArScenePlace(base, 25.0)))).placements.single()
+    val ground =
+      session.evaluate(input(places = listOf(ArScenePlace(base, 0.0)))).placements.single()
+    val raised =
+      session.evaluate(input(places = listOf(ArScenePlace(base, 25.0)))).placements.single()
 
     assertTrue(abs(ground.left - raised.left) > 1f)
   }
@@ -452,7 +476,8 @@ class ArSceneSessionTest {
     previouslyVisibleIds: Set<String> = emptySet(),
   ): ArSceneInput =
     input(
-      places = (1..pages).map { index -> ArScenePlace(place("p$index", 0.0, 100.0 + index * 50.0)) },
+      places =
+        (1..pages).map { index -> ArScenePlace(place("p$index", 0.0, 100.0 + index * 50.0)) },
       povLocation = povLocation,
       screenRotation = screenRotation,
       previouslyVisibleIds = previouslyVisibleIds,

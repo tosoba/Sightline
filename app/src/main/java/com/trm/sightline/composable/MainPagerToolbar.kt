@@ -49,9 +49,9 @@ import com.trm.sightline.core.common.util.formattedLabel
 import com.trm.sightline.core.model.PlaceSearchRadius
 import com.trm.sightline.core.resources.MR
 import com.trm.sightline.core.resources.select_max_range
-import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.collapsedBottomSheetContentHeightDp
 import com.trm.sightline.core.ui.collapsedBottomSheetDragHandleHeightDp
+import com.trm.sightline.core.ui.localized
 
 @Composable
 fun BoxScope.MainPagerToolbar(

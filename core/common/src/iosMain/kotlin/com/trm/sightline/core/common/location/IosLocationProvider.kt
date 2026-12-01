@@ -32,7 +32,6 @@ import platform.Foundation.NSError
 import platform.Foundation.timeIntervalSince1970
 import platform.darwin.NSObject
 
-@OptIn(ExperimentalForeignApi::class)
 class IosLocationProvider : LocationProvider {
   private val locationManager = CLLocationManager()
 
@@ -83,7 +82,6 @@ class IosLocationProvider : LocationProvider {
 
   override val authorizationState: Flow<LocationAuthorization> = authorization.asStateFlow()
 
-
   private companion object {
     const val DISTANCE_FILTER_METERS = 10.0
     val UPDATE_THROTTLE = 10.seconds
@@ -95,7 +93,6 @@ private const val MILLIS_PER_SECOND = 1_000.0
 /**
  * Owns no reference to the provider, so the provider holding the delegate cannot retain it back.
  */
-@OptIn(ExperimentalForeignApi::class)
 private class LocationDelegate(
   private val updates: MutableSharedFlow<GeoLocation>,
   private val authorization: MutableStateFlow<LocationAuthorization>,

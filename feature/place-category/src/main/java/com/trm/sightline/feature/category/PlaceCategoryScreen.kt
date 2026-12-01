@@ -53,18 +53,18 @@ import com.trm.sightline.core.domain.map.MapCameraStateMachine
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
-import com.trm.sightline.core.ui.AdaptiveSheetScaffold
-import com.trm.sightline.core.ui.MapPreview
-import com.trm.sightline.core.ui.applyMapCameraCommands
-import com.trm.sightline.core.ui.awaitStyleReady
-import com.trm.sightline.core.ui.localized
-import com.trm.sightline.core.ui.R as uiR
 import com.trm.sightline.core.resources.MR
-import com.trm.sightline.core.resources.open_in_google_maps
 import com.trm.sightline.core.resources.back
 import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.resources.label
+import com.trm.sightline.core.resources.open_in_google_maps
 import com.trm.sightline.core.resources.places_count
+import com.trm.sightline.core.ui.AdaptiveSheetScaffold
+import com.trm.sightline.core.ui.MapPreview
+import com.trm.sightline.core.ui.R as uiR
+import com.trm.sightline.core.ui.applyMapCameraCommands
+import com.trm.sightline.core.ui.awaitStyleReady
+import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.rememberMapPlaceState
 import kotlinx.coroutines.launch
 
