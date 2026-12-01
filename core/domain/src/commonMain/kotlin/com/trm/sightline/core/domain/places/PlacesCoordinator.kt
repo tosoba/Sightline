@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +52,9 @@ class PlacesCoordinator(
 ) {
   private val _state = MutableStateFlow(PlacesUiState())
   val state: StateFlow<PlacesUiState> = _state.asStateFlow()
+
+  private val userLocationEnabled: Flow<Boolean> =
+    state.map { it.userLocationEnabled }.distinctUntilChanged()
 
   private val activeCategories = mutableSetOf<PlaceCategory>()
   private val fetchJobs = mutableMapOf<PlaceCategory, Job>()
@@ -191,7 +195,7 @@ class PlacesCoordinator(
    * broadcast, so the provider's first emission can be stale by the time the user enables it.
    */
   private suspend fun observeUserLocationEnabledAvailability() {
-    state.map { it.userLocationEnabled }.distinctUntilChanged().collect { enabled ->
+    userLocationEnabled.collect { enabled ->
       if (!enabled) return@collect
       val authorization = locationProvider.authorizationState.firstOrNull()
       if (authorization != null) applyAuthorization(authorization)
@@ -204,8 +208,7 @@ class PlacesCoordinator(
   }
 
   private suspend fun observeLocationServices() {
-    combine(locationProvider.isLocationEnabled(), state.map { it.userLocationEnabled }.distinctUntilChanged()) {
-        enabled, wanted ->
+    combine(locationProvider.isLocationEnabled(), userLocationEnabled) { enabled, wanted ->
         enabled to wanted
       }
       .distinctUntilChanged()
@@ -221,7 +224,7 @@ class PlacesCoordinator(
   }
 
   private suspend fun observeUserLocation() {
-    state.map { it.userLocationEnabled }.distinctUntilChanged().collectLatest { enabled ->
+    userLocationEnabled.collectLatest { enabled ->
       if (!enabled) {
         _state.update {
           it.copy(

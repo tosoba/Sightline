@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,16 +29,14 @@ import com.trm.sightline.core.model.MapCameraPosition
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.ui.MapPreview
 import com.trm.sightline.core.ui.applyMapCameraCommands
+import com.trm.sightline.core.ui.awaitStyleReady
 import com.trm.sightline.core.ui.rememberMapPlaceState
 import com.trm.sightline.core.ui.rememberMapPlacesBoundingBox
 import com.trm.sightline.core.ui.toCameraPadding
 import kotlin.math.abs
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.map.StyleLoadState
 import org.maplibre.spatialk.geojson.Position
 
 @Composable
@@ -86,9 +83,7 @@ fun MapScreen(
     }
 
   LaunchedEffect(mapState) {
-    snapshotFlow { mapState.style.loadState }
-      .filter { it == StyleLoadState.Ready }
-      .first()
+    mapState.awaitStyleReady()
     mapState.applyMapCameraCommands(cameraStateMachine.styleDidLoad(), padding)
   }
 

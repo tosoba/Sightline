@@ -22,7 +22,7 @@ import com.trm.sightline.core.ar.util.bottomSheetHeightPx
 import com.trm.sightline.core.ar.util.cameraPreviewVerticalPaddingPx
 import com.trm.sightline.core.ar.util.dpToPx
 import com.trm.sightline.core.ar.util.drawMultilineText
-import com.trm.sightline.core.ar.util.isCompactHeight
+import com.trm.sightline.core.ar.util.markerClipRight
 import com.trm.sightline.core.ar.util.navigationBarsBottomInsetPx
 import com.trm.sightline.core.ar.util.spToPx
 import com.trm.sightline.core.ar.util.statusBarTopInsetPx
@@ -30,7 +30,6 @@ import com.trm.sightline.core.common.util.formatMarkerDistance
 import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.ui.R
-import com.trm.sightline.core.ui.sideSheetWidthDp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +40,8 @@ class ARMarkerRenderer(private val context: Context) {
   private val markerDistanceTextSizePx: Float = context.spToPx(MARKER_DISTANCE_TEXT_SIZE_SP)
   private val cornerRadiusPx: Float = context.dpToPx(MARKER_RECT_F_CORNER_RADIUS_DP)
 
+  // Minimum height must fit one name line plus the distance line and padding, or the
+  // square icon box (marker height minus vertical padding); maxOf picks the tighter bound.
   private val minMarkerHeightPx: Float =
     maxOf(
       markerTitleTextSizePx * LINE_HEIGHT_MULTIPLIER +
@@ -84,6 +85,8 @@ class ARMarkerRenderer(private val context: Context) {
   }
 
   internal fun draw(input: ArSceneInput, canvas: Canvas) {
+    if (input.isObscured) return
+
     val restoredVisibleIds = pendingVisibleIds
     pendingVisibleIds = emptySet()
     val frame =
@@ -95,9 +98,7 @@ class ARMarkerRenderer(private val context: Context) {
 
     val drawnRectFs = mutableListOf<RoundedRectF>()
     val renderedMarkerIds = HashSet<String>()
-    val clipRight =
-      if (context.isCompactHeight) canvas.width - context.dpToPx(sideSheetWidthDp.toFloat())
-      else canvas.width.toFloat()
+    val clipRight = context.markerClipRight(canvas.width)
     val canvasRectF = RectF(0f, 0f, clipRight, canvas.height.toFloat())
 
     frame.placements.forEach { placement ->

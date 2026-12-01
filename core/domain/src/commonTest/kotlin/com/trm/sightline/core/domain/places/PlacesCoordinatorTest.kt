@@ -557,7 +557,6 @@ class PlacesCoordinatorTest {
     runCurrent()
 
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
-    assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
 
@@ -570,7 +569,6 @@ class PlacesCoordinatorTest {
     harness.location.setAuthorization(LocationAuthorization.Restricted)
     runCurrent()
 
-    assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
@@ -585,7 +583,6 @@ class PlacesCoordinatorTest {
     runCurrent()
 
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
-    assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(false, harness.preferences.userLocationEnabledWrites.last())
   }
 
@@ -595,7 +592,6 @@ class PlacesCoordinatorTest {
     harness.location.setAuthorization(LocationAuthorization.Denied)
     runCurrent()
 
-    assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }

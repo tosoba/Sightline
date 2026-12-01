@@ -61,6 +61,13 @@ internal val Context.rootWindowInsets: WindowInsetsCompat
 internal val Context.isCompactHeight: Boolean
   get() = resources.displayMetrics.run { heightPixels / density < 480f }
 
+internal fun Context.markerClipRight(canvasWidthPx: Int): Float =
+  if (isCompactHeight) {
+    canvasWidthPx - dpToPx(sideSheetWidthDp.toFloat())
+  } else {
+    canvasWidthPx.toFloat()
+  }
+
 fun Context.dpToPx(value: Float): Float =
   TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)
 

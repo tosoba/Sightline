@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +56,7 @@ import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.ui.AdaptiveSheetScaffold
 import com.trm.sightline.core.ui.MapPreview
 import com.trm.sightline.core.ui.applyMapCameraCommands
+import com.trm.sightline.core.ui.awaitStyleReady
 import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.R as uiR
 import com.trm.sightline.core.resources.MR
@@ -66,10 +66,7 @@ import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.resources.label
 import com.trm.sightline.core.resources.places_count
 import com.trm.sightline.core.ui.rememberMapPlaceState
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.maplibre.compose.map.StyleLoadState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,9 +129,7 @@ fun SharedTransitionScope.PlaceCategoryScreen(
           exit = fadeOut(),
         ) {
           LaunchedEffect(mapState) {
-            snapshotFlow { mapState.style.loadState }
-              .filter { it == StyleLoadState.Ready }
-              .first()
+            mapState.awaitStyleReady()
             mapState.applyMapCameraCommands(
               cameraStateMachine.styleDidLoad(),
               sheet.contentPadding,

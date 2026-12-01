@@ -16,13 +16,12 @@ import com.trm.sightline.core.ar.scene.ArSceneInput
 import com.trm.sightline.core.ar.scene.ArScenePlace
 import com.trm.sightline.core.ar.util.bottomSheetHeightPx
 import com.trm.sightline.core.ar.util.cameraPreviewVerticalPaddingPx
-import com.trm.sightline.core.ar.util.dpToPx
 import com.trm.sightline.core.ar.util.isCompactHeight
+import com.trm.sightline.core.ar.util.markerClipRight
 import com.trm.sightline.core.ar.util.navigationBarsBottomInsetPx
 import com.trm.sightline.core.ar.util.statusBarTopInsetPx
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
-import com.trm.sightline.core.ui.sideSheetWidthDp
 import kotlinx.parcelize.Parcelize
 
 class ARView : View {
@@ -94,8 +93,7 @@ class ARView : View {
   private fun sceneInput(canvas: Canvas): ArSceneInput {
     val compactHeight = context.isCompactHeight
     val topInset = context.statusBarTopInsetPx
-    val usableWidth =
-      canvas.width - if (compactHeight) context.dpToPx(sideSheetWidthDp.toFloat()) else 0f
+    val usableWidth = context.markerClipRight(canvas.width)
     val usableHeight =
       canvas.height -
         topInset -
@@ -120,10 +118,10 @@ class ARView : View {
 
   private fun visiblePlaces(): List<ArScenePlace> {
     val location = povLocation ?: return emptyList()
-    val distances = places.map { place -> place to place.location.distanceTo(location) }
-    val farthest = distances.maxOfOrNull { it.second }?.toDouble() ?: DEFAULT_MAX_RANGE_METERS
-    val maxRange = farthest * RANGE_MARGIN_MULTIPLIER
-    return distances.filter { it.second < maxRange }.map { ArScenePlace(it.first) }
+    return places
+      .map { place -> place to place.location.distanceTo(location) }
+      .filter { (_, distance) -> distance < DEFAULT_MAX_RANGE_METERS * RANGE_MARGIN_MULTIPLIER }
+      .map { (place, _) -> ArScenePlace(place) }
   }
 
   @SuppressLint("ClickableViewAccessibility")
