@@ -1,6 +1,7 @@
 package com.trm.sightline.core.ar.scene
 
 import com.trm.sightline.core.ar.math.ScreenRotation
+import com.trm.sightline.core.ar.orientation.Orientation
 import com.trm.sightline.core.ar.orientation.RotationMatrix
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
@@ -22,5 +23,7 @@ data class ArSceneInput(
   val povLocation: GeoLocation?,
   val places: List<ArScenePlace>,
   val rotationMatrix: RotationMatrix? = null,
+  val orientation: Orientation? = null,
+  val previouslyVisibleIds: Set<String> = emptySet(),
   val isObscured: Boolean = false,
 )

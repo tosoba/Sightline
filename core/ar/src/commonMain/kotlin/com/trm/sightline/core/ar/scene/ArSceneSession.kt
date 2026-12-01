@@ -44,9 +44,14 @@ class ArSceneSession(
   fun selectPage(page: Int): Boolean = slotSession.selectPage(page)
 
   fun evaluate(input: ArSceneInput): ArSceneFrame {
-    if (input.rotationMatrix != null) {
+    val explicitOrientation = input.orientation
+    if (explicitOrientation != null) {
+      orientation = explicitOrientation
+    } else if (input.rotationMatrix != null) {
       orientation = tracker.update(input.rotationMatrix)
     }
+
+    if (input.previouslyVisibleIds.isNotEmpty()) lastVisibleIds = input.previouslyVisibleIds
 
     val layout =
       MarkerLayoutCalculator.calculate(

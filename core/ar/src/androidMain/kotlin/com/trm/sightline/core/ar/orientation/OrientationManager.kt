@@ -22,7 +22,6 @@ class OrientationManager : SensorEventListener {
   private val orientationArray = FloatArray(3)
 
   private var sensorManager: SensorManager? = null
-  private var orientation = Orientation()
   private var sensorRunning = false
 
   private val pitchFilter = AngleLowPassFilter()
@@ -30,21 +29,6 @@ class OrientationManager : SensorEventListener {
   private val azimuthFilter = AngleLowPassFilter()
 
   var onOrientationChangedListener: OnOrientationChangedListener? = null
-
-  var axisMode: Mode = Mode.COMPASS
-    set(value) {
-      field = value
-      if (value == Mode.COMPASS) {
-        firstAxis = SensorManager.AXIS_Y
-        secondAxis = SensorManager.AXIS_MINUS_X
-      } else {
-        firstAxis = SensorManager.AXIS_X
-        secondAxis = SensorManager.AXIS_Z
-      }
-    }
-
-  private var firstAxis: Int = SensorManager.AXIS_Y
-  private var secondAxis: Int = SensorManager.AXIS_MINUS_X
 
   // Tracks whether both fallback sensors have received at least one reading,
   // so we don't compute orientation from a partially-initialized state.
@@ -130,26 +114,25 @@ class OrientationManager : SensorEventListener {
   }
 
   private fun computeOrientation() {
-    SensorManager.remapCoordinateSystem(rotationM, firstAxis, secondAxis, remappedRotationM)
+    SensorManager.remapCoordinateSystem(
+      rotationM,
+      SensorManager.AXIS_X,
+      SensorManager.AXIS_Z,
+      remappedRotationM,
+    )
     SensorManager.getOrientation(remappedRotationM, orientationArray)
 
-    val pitch = orientationArray[1]
-    val azimuth = orientationArray[0]
-    val roll = orientationArray[2]
-
-    orientation.pitch = pitchFilter.filter(pitch)
-    orientation.azimuth = azimuthFilter.filter(azimuth)
-    orientation.roll = rollFilter.filter(roll)
+    val orientation =
+      Orientation(
+        pitch = pitchFilter.filter(orientationArray[1]),
+        roll = rollFilter.filter(orientationArray[2]),
+        azimuth = azimuthFilter.filter(orientationArray[0]),
+      )
 
     onOrientationChangedListener?.onOrientationChanged(orientation)
   }
 
   override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
-
-  enum class Mode {
-    COMPASS,
-    AR,
-  }
 
   interface OnOrientationChangedListener {
     fun onOrientationChanged(orientation: Orientation)
