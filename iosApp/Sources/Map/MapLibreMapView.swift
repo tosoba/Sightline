@@ -86,7 +86,7 @@ struct MapLibreMapView: UIViewRepresentable {
                 ? MR.strings().category_map.localized
                 : MR.strings().nearby_places_map.localized
             stateMachine = MapCameraStateMachine(
-                purpose: purpose == .category ? .category : .main
+                purpose: purpose == .category ? MapCameraPurpose.category : MapCameraPurpose.main
             )
             self.onCameraChanged = onCameraChanged
         }
@@ -109,11 +109,11 @@ struct MapLibreMapView: UIViewRepresentable {
         }
 
         func update(lastMapPosition: MapCameraPosition?) {
-            execute(stateMachine.updateLastMapPosition(lastMapPosition))
+            execute(stateMachine.updateLastMapPosition(position: lastMapPosition))
         }
 
         func update(focusedCoordinate: GeoLocation?) {
-            execute(stateMachine.updateFocus(focusedCoordinate))
+            execute(stateMachine.updateFocus(location: focusedCoordinate))
         }
 
         func update(places: [Place], fitPadding: UIEdgeInsets) {
@@ -122,7 +122,7 @@ struct MapLibreMapView: UIViewRepresentable {
                 self.places = places
                 syncAnnotations()
             }
-            execute(stateMachine.updatePlaces(places))
+            execute(stateMachine.updatePlaces(places: places))
         }
 
         func mapView(_: MLNMapView, didFinishLoading _: MLNStyle) {
@@ -157,30 +157,38 @@ struct MapLibreMapView: UIViewRepresentable {
             guard let mapView, !commands.isEmpty else { return }
 
             for command in commands {
-                switch command {
-                case let .restoreCamera(position):
-                    restore(position, on: mapView)
-                case let .fitBounds(south, west, north, east):
+                switch onEnum(of: command) {
+                case let .restoreCamera(restored):
+                    restore(restored.position, on: mapView)
+                case let .fitBounds(bounds):
                     mapView.setVisibleCoordinateBounds(
                         MLNCoordinateBoundsMake(
-                            CLLocationCoordinate2D(latitude: south, longitude: west),
-                            CLLocationCoordinate2D(latitude: north, longitude: east)
+                            CLLocationCoordinate2D(
+                                latitude: bounds.south,
+                                longitude: bounds.west
+                            ),
+                            CLLocationCoordinate2D(
+                                latitude: bounds.north,
+                                longitude: bounds.east
+                            )
                         ),
                         edgePadding: fitPadding,
                         animated: true,
                         completionHandler: nil
                     )
-                case let .centerOn(location, minZoom, animated):
+                case let .centerOn(focus):
                     // A non-animated centerOn is the single-place fallback and resets the zoom; a focus only zooms in.
-                    let zoom = animated ? max(minZoom, mapView.zoomLevel) : minZoom
+                    let zoom = focus.animated
+                        ? max(focus.minZoom, mapView.zoomLevel)
+                        : focus.minZoom
                     mapView.setCenter(
                         CLLocationCoordinate2D(
-                            latitude: location.latitude,
-                            longitude: location.longitude
+                            latitude: focus.location.latitude,
+                            longitude: focus.location.longitude
                         ),
                         zoomLevel: zoom,
                         direction: mapView.direction,
-                        animated: animated
+                        animated: focus.animated
                     )
                 }
             }
