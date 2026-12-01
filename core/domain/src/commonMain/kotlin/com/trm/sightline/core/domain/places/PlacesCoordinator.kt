@@ -300,7 +300,7 @@ class PlacesCoordinator(
         category = category,
         state = CategoryPlacesState.Loaded(fetched.sortedBy { location.distanceTo(it.location) }),
       )
-    } catch (ex: TimeoutCancellationException) {
+    } catch (_: TimeoutCancellationException) {
       failCategory(category, RequestError.IO)
     } catch (ex: CancellationException) {
       throw ex
