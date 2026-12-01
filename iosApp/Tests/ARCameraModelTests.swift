@@ -5,18 +5,6 @@ import Shared
 import Testing
 
 @MainActor
-@Observable
-private final class FakePlaces: PlacesProviding {
-    var allPlaces: [Place]
-    var activeLocation: GeoLocation?
-
-    init(allPlaces: [Place], activeLocation: GeoLocation?) {
-        self.allPlaces = allPlaces
-        self.activeLocation = activeLocation
-    }
-}
-
-@MainActor
 private final class FakeCameraFeed: ARCameraFeed {
     var isSynthetic = false
     var statusText = "Live camera"
@@ -122,6 +110,15 @@ struct ARCameraModelTests {
         feed.deliver(matrix ?? uprightNorth)
     }
 
+    private func inputs(
+        places: [Place] = [],
+        activeLocation: GeoLocation? = nil
+    ) -> ARCameraInputs {
+        let inputs = ARCameraInputs()
+        inputs.update(places: places, activeLocation: activeLocation)
+        return inputs
+    }
+
     private func settle(_ condition: @MainActor () -> Bool) async {
         for _ in 0 ..< 100 {
             if condition() {
@@ -133,49 +130,72 @@ struct ARCameraModelTests {
 
     @Test
     func recomputesWhenPlacesChange() async {
-        let places = FakePlaces(allPlaces: [], activeLocation: origin)
+        let places = inputs(places: [], activeLocation: origin)
         let feed = FakeCameraFeed()
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(model.placements.isEmpty)
 
-        places.allPlaces = [place("a", metersNorth: 100)]
+        places.update(places: [place("a", metersNorth: 100)], activeLocation: places.activeLocation)
         await settle { model.placements.count == 1 }
         #expect(model.placements.map(\.id) == ["a"])
 
-        places.allPlaces = []
+        places.update(places: [], activeLocation: places.activeLocation)
         await settle { model.placements.isEmpty }
         #expect(model.placements.isEmpty)
     }
 
     @Test
     func recomputesWhenActiveLocationChanges() async {
-        let places = FakePlaces(
-            allPlaces: [place("a", metersNorth: 100)],
-            activeLocation: origin
-        )
+        let places = inputs(places: [place("a", metersNorth: 100)], activeLocation: origin)
         let feed = FakeCameraFeed()
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         await settle { model.placements.count == 1 }
         #expect(model.placements.count == 1)
 
         // Moving past the Place puts it behind the camera, so nothing is placed.
-        places.activeLocation = location(latitude: origin.latitude + 0.002, longitude: origin.longitude)
+        places.update(places: places.places, activeLocation: location(latitude: origin.latitude + 0.002, longitude: origin.longitude))
         await settle { model.placements.isEmpty }
         #expect(model.placements.isEmpty)
     }
 
     @Test
-    func pitchOutOfRangeBlursAndHidesPlacements() {
-        let places = FakePlaces(
-            allPlaces: [place("a", metersNorth: 100)],
+    func ignoresInputUpdatesThatDoNotChangeThePlacesOrLocation() async {
+        let inputs = inputs(
+            places: [place("a", metersNorth: 100)],
             activeLocation: origin
         )
         let feed = FakeCameraFeed()
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(
+            inputs: inputs,
+            options: ARCameraLaunchOptions(arguments: []),
+            feed: feed,
+            renderer: nil
+        )
+
+        start(model, feed: feed)
+        await settle { model.placements.count == 1 }
+        let baseline = model.recomputeCount
+
+        // Unrelated state emissions republish the same places and location.
+        inputs.update(
+            places: [place("a", metersNorth: 100)],
+            activeLocation: origin
+        )
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(model.recomputeCount == baseline)
+        #expect(model.placements.count == 1)
+    }
+
+    @Test
+    func pitchOutOfRangeBlursAndHidesPlacements() {
+        let places = inputs(places: [place("a", metersNorth: 100)], activeLocation: origin)
+        let feed = FakeCameraFeed()
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(!model.pitchOutOfRange)
@@ -195,12 +215,9 @@ struct ARCameraModelTests {
 
     @Test
     func sheetObscuringCameraBlursAndHidesPlacements() {
-        let places = FakePlaces(
-            allPlaces: [place("a", metersNorth: 100)],
-            activeLocation: origin
-        )
+        let places = inputs(places: [place("a", metersNorth: 100)], activeLocation: origin)
         let feed = FakeCameraFeed()
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(model.placements.count == 1)
@@ -220,9 +237,9 @@ struct ARCameraModelTests {
         let crowded = (0 ..< 9).map { index in
             place("p\(index)", metersNorth: 100 + Double(index), metersEast: Double(index - 4) * 5)
         }
-        let places = FakePlaces(allPlaces: crowded, activeLocation: origin)
+        let places = inputs(places: crowded, activeLocation: origin)
         let feed = FakeCameraFeed()
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(model.totalPages > 1)
@@ -239,13 +256,10 @@ struct ARCameraModelTests {
 
     @Test
     func simulatedPermissionDenialReportsUnavailability() {
-        let places = FakePlaces(
-            allPlaces: [place("a", metersNorth: 100)],
-            activeLocation: origin
-        )
+        let places = inputs(places: [place("a", metersNorth: 100)], activeLocation: origin)
         let feed = FakeCameraFeed()
         feed.simulatedUnavailability = .permissionDenied
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(model.unavailability == .permissionDenied)
@@ -255,10 +269,10 @@ struct ARCameraModelTests {
 
     @Test
     func simulatedConfigurationFailureReportsUnavailability() {
-        let places = FakePlaces(allPlaces: [], activeLocation: origin)
+        let places = inputs(places: [], activeLocation: origin)
         let feed = FakeCameraFeed()
         feed.simulatedUnavailability = .configurationFailed("boom")
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(model.unavailability == .configurationFailed("boom"))
@@ -267,9 +281,9 @@ struct ARCameraModelTests {
 
     @Test
     func stoppingReleasesTheFeed() {
-        let places = FakePlaces(allPlaces: [], activeLocation: origin)
+        let places = inputs(places: [], activeLocation: origin)
         let feed = FakeCameraFeed()
-        let model = ARCameraModel(nearby: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
+        let model = ARCameraModel(inputs: places, options: ARCameraLaunchOptions(arguments: []), feed: feed, renderer: nil)
 
         start(model, feed: feed)
         #expect(feed.isStarted)
