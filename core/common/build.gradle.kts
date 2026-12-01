@@ -20,8 +20,6 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
 
     withHostTest {}
-
-    androidResources { enable = true }
   }
 
   iosArm64()
