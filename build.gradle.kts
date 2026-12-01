@@ -20,7 +20,6 @@ val kmpHostTestProjects =
     ":core:data",
     ":core:datastore",
     ":core:resources",
-    ":api:photon",
     ":core:ar",
   )
 

@@ -1,4 +1,4 @@
-package com.trm.sightline.api.photon
+package com.trm.sightline.core.data.photon
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -6,7 +6,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 
-class PhotonApi(
+internal class PhotonApi(
   private val client: HttpClient,
   private val baseUrl: String = DEFAULT_BASE_URL,
 ) {
