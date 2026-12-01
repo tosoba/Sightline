@@ -13,6 +13,8 @@ final class NearbyPlacesModel {
 
     private(set) var state: PlacesUiState
 
+    let arInputs = ARCameraInputs()
+
     var activeLocation: GeoLocation? {
         state.activeLocation
     }
@@ -147,6 +149,7 @@ final class NearbyPlacesModel {
     func observe() async {
         for await state in coordinator.state {
             self.state = state
+            arInputs.update(places: state.allPlaces, activeLocation: state.activeLocation)
         }
     }
 
@@ -156,5 +159,3 @@ final class NearbyPlacesModel {
         coordinator.refreshLocationSettings()
     }
 }
-
-extension NearbyPlacesModel: PlacesProviding {}

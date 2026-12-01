@@ -95,7 +95,7 @@ struct ARCameraScreen: View {
             .animation(.easeInOut(duration: 0.2), value: toolbarsVisible)
             .task {
                 if camera == nil {
-                    let model = ARCameraModel.makeDefault(nearby: nearbyModel)
+                    let model = ARCameraModel.makeDefault(inputs: nearbyModel.arInputs)
                     camera = model
                     model.updateContrastingColor(for: colorScheme)
                     model.sheetObscuresCamera = sheetObscuresCamera
