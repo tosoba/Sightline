@@ -16,28 +16,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.trm.sightline.core.domain.map.MapCameraPurpose
+import com.trm.sightline.core.domain.map.MapCameraStateMachine
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.MapCameraPosition
 import com.trm.sightline.core.model.Place
-import com.trm.sightline.core.ui.MapCameraAnimateToBoundingBoxEffect
 import com.trm.sightline.core.ui.MapPreview
+import com.trm.sightline.core.ui.applyMapCameraCommands
 import com.trm.sightline.core.ui.rememberMapPlaceState
 import com.trm.sightline.core.ui.rememberMapPlacesBoundingBox
 import com.trm.sightline.core.ui.toCameraPadding
 import kotlin.math.abs
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.map.StyleLoadState
 import org.maplibre.spatialk.geojson.Position
 
 @Composable
@@ -58,7 +60,7 @@ fun MapScreen(
       currentLocation = currentLocation,
       initialCameraPosition = CameraPosition(padding = padding.toCameraPadding()),
     )
-  var initialPositionRestored by rememberSaveable { mutableStateOf(false) }
+  val cameraStateMachine = remember { MapCameraStateMachine(MapCameraPurpose.Main) }
 
   val placesCenter =
     remember(placesBoundingBox) {
@@ -83,28 +85,19 @@ fun MapScreen(
         )
     }
 
-  MapCameraAnimateToBoundingBoxEffect(
-    boundingBox = placesBoundingBox,
-    mapState = mapState,
-    padding = padding,
-  )
+  LaunchedEffect(mapState) {
+    snapshotFlow { mapState.style.loadState }
+      .filter { it == StyleLoadState.Ready }
+      .first()
+    mapState.applyMapCameraCommands(cameraStateMachine.styleDidLoad(), padding)
+  }
 
-  if (placesBoundingBox == null && !initialPositionRestored) {
-    LaunchedEffect(lastMapPosition, padding) {
-      if (lastMapPosition != null) {
-        mapState.animateCamera(
-          CameraUpdate(
-            center =
-              Position(longitude = lastMapPosition.longitude, latitude = lastMapPosition.latitude),
-            zoom = lastMapPosition.zoom,
-            bearing = lastMapPosition.bearing,
-            pitch = lastMapPosition.pitch,
-            padding = padding.toCameraPadding(),
-          ),
-        )
-        initialPositionRestored = true
-      }
-    }
+  LaunchedEffect(places, padding) {
+    mapState.applyMapCameraCommands(cameraStateMachine.updatePlaces(places), padding)
+  }
+
+  LaunchedEffect(lastMapPosition, padding) {
+    mapState.applyMapCameraCommands(cameraStateMachine.updateLastMapPosition(lastMapPosition), padding)
   }
 
   LifecycleResumeEffect(Unit) {
@@ -160,13 +153,8 @@ fun MapScreen(
       AnimatedVisibility(visible = showResetToPlacesBoundingBoxButton) {
         FloatingActionButton(
           onClick = {
-            if (placesBoundingBox != null) {
-              scope.launch {
-                mapState.animateCameraToBounds(
-                  boundingBox = placesBoundingBox,
-                  fit = CameraFit(cameraPadding = padding.toCameraPadding()),
-                )
-              }
+            scope.launch {
+              mapState.applyMapCameraCommands(cameraStateMachine.fitPlaces(places), padding)
             }
           },
         ) {

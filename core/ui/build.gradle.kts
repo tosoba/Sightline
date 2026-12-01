@@ -35,6 +35,7 @@ android {
 dependencies {
   api(project(":core:model"))
   implementation(project(":core:common"))
+  api(project(":core:domain"))
   implementation(project(":core:resources"))
 
   implementation(libs.androidx.activity.compose)
