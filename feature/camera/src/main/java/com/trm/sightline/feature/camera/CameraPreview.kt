@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.trm.sightline.core.ar.camera.OpenGLRenderer
 import com.trm.sightline.core.ar.math.RoundedRectF
-import com.trm.sightline.core.ar.model.ARMarker
 import com.trm.sightline.core.ar.orientation.Orientation
 import com.trm.sightline.core.ar.orientation.OrientationManager
 import com.trm.sightline.core.ar.orientation.pitchWithinLimit
@@ -136,7 +135,6 @@ private fun CameraPreviewContent(
         var pitchWithinLimit by remember { mutableStateOf(true) }
         val orientationManager = remember {
           OrientationManager().apply {
-            axisMode = OrientationManager.Mode.AR
             onOrientationChangedListener =
               object : OrientationManager.OnOrientationChangedListener {
                 override fun onOrientationChanged(orientation: Orientation) {
@@ -156,8 +154,8 @@ private fun CameraPreviewContent(
           factory = { arView },
           update = { view ->
             view.povLocation = location
-            view.markers = places.map(::ARMarker)
-            view.markerRenderer.disabled = !enabled || !pitchWithinLimit
+            view.places = places
+            view.disabled = !enabled || !pitchWithinLimit
             view.onTouch = onCameraPreviewTouch
             view.screenRotation = context.screenRotation
           },
@@ -220,7 +218,7 @@ private fun rememberOpenGLRenderer(preview: Preview?, viewStub: ViewStub?): Open
   return openGLRenderer
 }
 
-suspend fun Context.initCameraPreview(
+private suspend fun Context.initCameraPreview(
   lifecycleOwner: LifecycleOwner,
   @ImageOutputConfig.RotationValue rotation: Int,
 ): Preview {

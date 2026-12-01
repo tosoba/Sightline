@@ -34,39 +34,39 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.trm.sightline.core.common.R as commonR
 import com.trm.sightline.core.common.util.formattedDistance
+import com.trm.sightline.core.domain.map.MapCameraPurpose
+import com.trm.sightline.core.domain.map.MapCameraStateMachine
 import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.ui.AdaptiveSheetScaffold
-import com.trm.sightline.core.ui.MapCameraAnimateToBoundingBoxEffect
 import com.trm.sightline.core.ui.MapPreview
+import com.trm.sightline.core.ui.applyMapCameraCommands
+import com.trm.sightline.core.ui.awaitStyleReady
+import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.R as uiR
 import com.trm.sightline.core.resources.MR
+import com.trm.sightline.core.resources.open_in_google_maps
+import com.trm.sightline.core.resources.back
 import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.resources.label
 import com.trm.sightline.core.resources.places_count
-import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.rememberMapPlaceState
-import com.trm.sightline.core.ui.rememberMapPlacesBoundingBox
-import com.trm.sightline.core.ui.toCameraPadding
 import kotlinx.coroutines.launch
-import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.spatialk.geojson.Position
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,23 +78,14 @@ fun SharedTransitionScope.PlaceCategoryScreen(
   onBack: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
-  val mapPlacesBoundingBox =
-    rememberMapPlacesBoundingBox(places = route.places, percentageIncrease = 0.1)
   val mapState = rememberMapPlaceState(places = route.places, currentLocation = location)
+  val cameraStateMachine = remember(route) { MapCameraStateMachine(MapCameraPurpose.Category) }
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val sheetPeekHeight = if (isCompactHeight) 0.dp else maxHeight / 2
 
-    suspend fun animateToPlace(place: Place, mapPadding: PaddingValues) {
-      mapState.animateCamera(
-        CameraUpdate(
-          center = Position(longitude = place.longitude, latitude = place.latitude),
-          bearing = mapState.cameraPosition.bearing,
-          padding = mapPadding.toCameraPadding(),
-          pitch = mapState.cameraPosition.pitch,
-          zoom = mapState.cameraPosition.zoom,
-        ),
-      )
+    suspend fun focusPlace(place: Place, mapPadding: PaddingValues) {
+      mapState.applyMapCameraCommands(cameraStateMachine.updateFocus(place.location), mapPadding)
     }
 
     AdaptiveSheetScaffold(
@@ -121,7 +112,7 @@ fun SharedTransitionScope.PlaceCategoryScreen(
             PlaceListItem(
               place = place,
               location = location,
-              onClick = { scope.launch { animateToPlace(place, sheet.contentPadding) } },
+              onClick = { scope.launch { focusPlace(place, sheet.contentPadding) } },
             )
           }
         }
@@ -137,11 +128,20 @@ fun SharedTransitionScope.PlaceCategoryScreen(
           enter = fadeIn(),
           exit = fadeOut(),
         ) {
-          MapCameraAnimateToBoundingBoxEffect(
-            boundingBox = mapPlacesBoundingBox,
-            mapState = mapState,
-            padding = sheet.contentPadding,
-          )
+          LaunchedEffect(mapState) {
+            mapState.awaitStyleReady()
+            mapState.applyMapCameraCommands(
+              cameraStateMachine.styleDidLoad(),
+              sheet.contentPadding,
+            )
+          }
+
+          LaunchedEffect(route.places, sheet.contentPadding) {
+            mapState.applyMapCameraCommands(
+              cameraStateMachine.updatePlaces(route.places),
+              sheet.contentPadding,
+            )
+          }
 
           MapPreview(
             mapState = mapState,
@@ -161,7 +161,7 @@ fun SharedTransitionScope.PlaceCategoryScreen(
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(commonR.string.back),
+            contentDescription = MR.strings.back.localized(),
           )
         }
       }
@@ -286,7 +286,7 @@ private fun PlaceListItem(place: Place, location: GeoLocation?, onClick: () -> U
     ) {
       Icon(
         painter = painterResource(uiR.drawable.google_maps),
-        contentDescription = stringResource(commonR.string.open_in_google_maps),
+        contentDescription = MR.strings.open_in_google_maps.localized(),
         modifier = Modifier.size(24.dp),
       )
     }

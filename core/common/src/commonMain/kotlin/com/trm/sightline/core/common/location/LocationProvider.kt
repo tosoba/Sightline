@@ -9,6 +9,4 @@ interface LocationProvider {
   fun isLocationEnabled(): Flow<Boolean>
 
   val authorizationState: Flow<LocationAuthorization>
-
-  suspend fun checkLocationSettings(): LocationSettingsState
 }

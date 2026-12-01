@@ -23,8 +23,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -32,15 +32,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
  * Owns the reactive places, location, and custom-location-search state shared by Android and iOS.
- * State is derived from the same repositories and preferences, exposed as fine-grained `StateFlow`s
- * plus the consolidated [state] snapshot, and mutated through the intents below.
+ * The consolidated [state] snapshot is the only observable output; the intents below mutate it.
  *
  * Intents are expected to be invoked from the main thread; every effect runs on [scope].
  */
@@ -51,90 +50,11 @@ class PlacesCoordinator(
   private val locationProvider: LocationProvider,
   private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) {
-  private val _places = MutableStateFlow<Map<PlaceCategory, CategoryPlacesState>>(emptyMap())
-  val places: StateFlow<Map<PlaceCategory, CategoryPlacesState>> = _places.asStateFlow()
+  private val _state = MutableStateFlow(PlacesUiState())
+  val state: StateFlow<PlacesUiState> = _state.asStateFlow()
 
-  private val _allPlaces = MutableStateFlow<List<Place>>(emptyList())
-  val allPlaces: StateFlow<List<Place>> = _allPlaces.asStateFlow()
-
-  private val _activeLocation = MutableStateFlow<GeoLocation?>(null)
-  val activeLocation: StateFlow<GeoLocation?> = _activeLocation.asStateFlow()
-
-  private val _userLocation = MutableStateFlow<GeoLocation?>(null)
-  val userLocation: StateFlow<GeoLocation?> = _userLocation.asStateFlow()
-
-  private val _userLocationAddress =
-    MutableStateFlow<LocationAddressState>(LocationAddressState.Loaded(""))
-  val userLocationAddress: StateFlow<LocationAddressState> = _userLocationAddress.asStateFlow()
-
-  private val _customLocation = MutableStateFlow<GeoLocation?>(null)
-  val customLocation: StateFlow<GeoLocation?> = _customLocation.asStateFlow()
-
-  private val _customLocationAddress = MutableStateFlow("")
-  val customLocationAddress: StateFlow<String> = _customLocationAddress.asStateFlow()
-
-  private val _customLocationSearchResults =
-    MutableStateFlow<CustomLocationSearchState>(CustomLocationSearchState.Idle)
-  val customLocationSearchResults: StateFlow<CustomLocationSearchState> =
-    _customLocationSearchResults.asStateFlow()
-
-  private val _userLocationEnabled = MutableStateFlow(false)
-  val userLocationEnabled: StateFlow<Boolean> = _userLocationEnabled.asStateFlow()
-
-  private val _searchRadius = MutableStateFlow(PlaceSearchRadius.OneKilometer)
-  val searchRadius: StateFlow<PlaceSearchRadius> = _searchRadius.asStateFlow()
-
-  private val _lastMapPosition = MutableStateFlow<MapCameraPosition?>(null)
-  val lastMapPosition: StateFlow<MapCameraPosition?> = _lastMapPosition.asStateFlow()
-
-  private val _error = MutableStateFlow<RequestError?>(null)
-  val error: StateFlow<RequestError?> = _error.asStateFlow()
-
-  private val _authorization =
-    MutableStateFlow<LocationAuthorization>(LocationAuthorization.NotDetermined)
-
-  private val _isLocationServicesEnabled = MutableStateFlow(true)
-
-  val state: StateFlow<PlacesUiState> =
-    combine(
-        combine(
-          _places,
-          _allPlaces,
-          _activeLocation,
-          _userLocation,
-          _userLocationAddress,
-          ::PlaceStateSnapshot,
-        ),
-        combine(
-          _customLocation,
-          _customLocationAddress,
-          _customLocationSearchResults,
-          _userLocationEnabled,
-          _searchRadius,
-          ::LocationStateSnapshot,
-        ),
-        combine(_authorization, _isLocationServicesEnabled, ::LocationAvailabilitySnapshot),
-        _lastMapPosition,
-        _error,
-      ) { places, location, availability, lastMapPosition, error ->
-        PlacesUiState(
-          places = places.places,
-          allPlaces = places.allPlaces,
-          activeLocation = places.activeLocation,
-          userLocation = places.userLocation,
-          userLocationAddress = places.userLocationAddress,
-          customLocation = location.customLocation,
-          customLocationAddress = location.customLocationAddress,
-          customLocationSearchResults = location.customLocationSearchResults,
-          userLocationEnabled = location.userLocationEnabled,
-          searchRadius = location.searchRadius,
-          lastMapPosition = lastMapPosition,
-          error = error,
-          authorization = availability.authorization,
-          isLocationServicesEnabled = availability.isLocationServicesEnabled,
-        )
-      }
-      .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = PlacesUiState())
+  private val userLocationEnabled: Flow<Boolean> =
+    state.map { it.userLocationEnabled }.distinctUntilChanged()
 
   private val activeCategories = mutableSetOf<PlaceCategory>()
   private val fetchJobs = mutableMapOf<PlaceCategory, Job>()
@@ -161,16 +81,16 @@ class PlacesCoordinator(
   }
 
   fun setUserLocationEnabled(enabled: Boolean) {
-    if (_userLocationEnabled.value != enabled) {
-      _userLocationEnabled.value = enabled
+    if (state.value.userLocationEnabled != enabled) {
+      _state.update { it.copy(userLocationEnabled = enabled) }
       updateActiveLocation()
     }
     persist { userPreferencesRepository.setUserLocationEnabled(enabled) }
   }
 
   fun setSearchRadius(radius: PlaceSearchRadius) {
-    if (_searchRadius.value != radius) {
-      _searchRadius.value = radius
+    if (state.value.searchRadius != radius) {
+      _state.update { it.copy(searchRadius = radius) }
       refreshActiveCategories()
     }
     persist { userPreferencesRepository.setSearchRadius(radius) }
@@ -178,7 +98,7 @@ class PlacesCoordinator(
 
   fun setCustomLocationAddress(query: String) {
     isEditingCustomLocationAddress = true
-    _customLocationAddress.value = query
+    _state.update { it.copy(customLocationAddress = query) }
     updateCustomLocation(null)
     searchCustomLocation(query)
   }
@@ -186,8 +106,12 @@ class PlacesCoordinator(
   fun onCustomLocationSearchResultClick(location: CustomLocation) {
     isEditingCustomLocationAddress = false
     customLocationSearchJob?.cancel()
-    _customLocationSearchResults.value = CustomLocationSearchState.Idle
-    _customLocationAddress.value = location.address
+    _state.update {
+      it.copy(
+        customLocationSearchResults = CustomLocationSearchState.Idle,
+        customLocationAddress = location.address,
+      )
+    }
     updateCustomLocation(GeoLocation(latitude = location.latitude, longitude = location.longitude))
     persist { userPreferencesRepository.setCustomLocation(location) }
   }
@@ -195,15 +119,15 @@ class PlacesCoordinator(
   fun cancelCustomLocationSearch() {
     isEditingCustomLocationAddress = false
     customLocationSearchJob?.cancel()
-    _customLocationSearchResults.value = CustomLocationSearchState.Idle
+    _state.update { it.copy(customLocationSearchResults = CustomLocationSearchState.Idle) }
 
     val persisted = persistedCustomLocation
     if (persisted == null) {
-      _customLocationAddress.value = ""
+      _state.update { it.copy(customLocationAddress = "") }
       updateCustomLocation(null)
       return
     }
-    _customLocationAddress.value = persisted.address
+    _state.update { it.copy(customLocationAddress = persisted.address) }
     updateCustomLocation(
       GeoLocation(latitude = persisted.latitude, longitude = persisted.longitude),
     )
@@ -232,7 +156,7 @@ class PlacesCoordinator(
       persisted ->
       persistedCustomLocation = persisted
       if (!isEditingCustomLocationAddress) {
-        _customLocationAddress.value = persisted.address
+        _state.update { it.copy(customLocationAddress = persisted.address) }
       }
       updateCustomLocation(
         GeoLocation(latitude = persisted.latitude, longitude = persisted.longitude),
@@ -242,23 +166,23 @@ class PlacesCoordinator(
 
   private suspend fun observeUserLocationEnabledPreference() {
     userPreferencesRepository.getUserLocationEnabled().distinctUntilChanged().collect { enabled ->
-      if (_userLocationEnabled.value == enabled) return@collect
-      _userLocationEnabled.value = enabled
+      if (state.value.userLocationEnabled == enabled) return@collect
+      _state.update { it.copy(userLocationEnabled = enabled) }
       updateActiveLocation()
     }
   }
 
   private suspend fun observeSearchRadiusPreference() {
     userPreferencesRepository.getSearchRadius().distinctUntilChanged().collect { radius ->
-      val changed = _searchRadius.value != radius
-      _searchRadius.value = radius
+      val changed = state.value.searchRadius != radius
+      _state.update { it.copy(searchRadius = radius) }
       if (changed) refreshActiveCategories()
     }
   }
 
   private suspend fun observeLastMapPositionPreference() {
     userPreferencesRepository.getLastMapPosition().distinctUntilChanged().collect { position ->
-      _lastMapPosition.value = position
+      _state.update { it.copy(lastMapPosition = position) }
     }
   }
 
@@ -271,7 +195,7 @@ class PlacesCoordinator(
    * broadcast, so the provider's first emission can be stale by the time the user enables it.
    */
   private suspend fun observeUserLocationEnabledAvailability() {
-    _userLocationEnabled.collect { enabled ->
+    userLocationEnabled.collect { enabled ->
       if (!enabled) return@collect
       val authorization = locationProvider.authorizationState.firstOrNull()
       if (authorization != null) applyAuthorization(authorization)
@@ -279,31 +203,35 @@ class PlacesCoordinator(
   }
 
   private fun applyAuthorization(authorization: LocationAuthorization) {
-    _authorization.value = authorization
-    if (_userLocationEnabled.value && authorization.isDeniedOrRestricted) disableUserLocation()
+    _state.update { it.copy(authorization = authorization) }
+    if (state.value.userLocationEnabled && authorization.isDeniedOrRestricted) disableUserLocation()
   }
 
   private suspend fun observeLocationServices() {
-    combine(locationProvider.isLocationEnabled(), _userLocationEnabled) { enabled, wanted ->
+    combine(locationProvider.isLocationEnabled(), userLocationEnabled) { enabled, wanted ->
         enabled to wanted
       }
       .distinctUntilChanged()
       .collect { (enabled, wanted) ->
-        _isLocationServicesEnabled.value = enabled
+        _state.update { it.copy(isLocationServicesEnabled = enabled) }
         if (!enabled && wanted) disableUserLocation()
       }
   }
 
   private fun disableUserLocation() {
-    if (!_userLocationEnabled.value) return
+    if (!state.value.userLocationEnabled) return
     setUserLocationEnabled(false)
   }
 
   private suspend fun observeUserLocation() {
-    _userLocationEnabled.collectLatest { enabled ->
+    userLocationEnabled.collectLatest { enabled ->
       if (!enabled) {
-        _userLocation.value = null
-        _userLocationAddress.value = LocationAddressState.Loaded("")
+        _state.update {
+          it.copy(
+            userLocation = null,
+            userLocationAddress = LocationAddressState.Loaded(""),
+          )
+        }
         updateActiveLocation()
         return@collectLatest
       }
@@ -312,23 +240,25 @@ class PlacesCoordinator(
   }
 
   private suspend fun onUserLocationUpdate(location: GeoLocation) {
-    _userLocation.value = location
+    _state.update { it.copy(userLocation = location) }
     updateActiveLocation()
 
     val previousAddress =
-      (_userLocationAddress.value as? LocationAddressState.Loaded)?.address.orEmpty()
-    _userLocationAddress.value = LocationAddressState.Loading(previousAddress)
+      (_state.value.userLocationAddress as? LocationAddressState.Loaded)?.address.orEmpty()
+    _state.update { it.copy(userLocationAddress = LocationAddressState.Loading(previousAddress)) }
 
     delay(USER_LOCATION_ADDRESS_DELAY)
 
     try {
       val address = addressRepository.getAddress(location.latitude, location.longitude).orEmpty()
-      _userLocationAddress.value = LocationAddressState.Loaded(address)
+      _state.update { it.copy(userLocationAddress = LocationAddressState.Loaded(address)) }
     } catch (ex: CancellationException) {
       throw ex
     } catch (ex: Exception) {
       reportError(ex.toRequestError())
-      _userLocationAddress.value = LocationAddressState.Loaded(previousAddress)
+      _state.update {
+        it.copy(userLocationAddress = LocationAddressState.Loaded(previousAddress))
+      }
     }
   }
 
@@ -352,14 +282,9 @@ class PlacesCoordinator(
   private suspend fun fetchCategory(category: PlaceCategory) {
     if (!activeCategories.contains(category)) return
 
-    val location = _activeLocation.value
-    if (location == null) {
-      activeCategories -= category
-      removeCategory(category)
-      return
-    }
+    val location = state.value.activeLocation ?: return
 
-    val radiusMeters = _searchRadius.value.meters.toFloat()
+    val radiusMeters = state.value.searchRadius.meters.toFloat()
 
     try {
       val fetched =
@@ -375,7 +300,7 @@ class PlacesCoordinator(
         category = category,
         state = CategoryPlacesState.Loaded(fetched.sortedBy { location.distanceTo(it.location) }),
       )
-    } catch (ex: TimeoutCancellationException) {
+    } catch (_: TimeoutCancellationException) {
       failCategory(category, RequestError.IO)
     } catch (ex: CancellationException) {
       throw ex
@@ -392,13 +317,16 @@ class PlacesCoordinator(
   }
 
   private fun refreshActiveCategories() {
-    if (_activeLocation.value == null) {
+    if (activeCategories.isEmpty()) {
       clearPlaces()
       return
     }
-    if (activeCategories.isEmpty()) return
 
+    fetchJobs.values.toList().forEach(Job::cancel)
+    fetchJobs.clear()
     updatePlaces { activeCategories.associateWith { CategoryPlacesState.Loading } }
+
+    if (state.value.activeLocation == null) return
 
     activeCategories.toList().forEach(::refetchCategory)
   }
@@ -425,28 +353,33 @@ class PlacesCoordinator(
   private fun updatePlaces(
     transform: (Map<PlaceCategory, CategoryPlacesState>) -> Map<PlaceCategory, CategoryPlacesState>,
   ) {
-    val places = _places.updateAndGet(transform)
-    _allPlaces.value =
-      places.values
-        .filterIsInstance<CategoryPlacesState.Loaded>()
-        .flatMap(CategoryPlacesState.Loaded::places)
+    _state.update { current ->
+      val places = transform(current.places)
+      current.copy(
+        places = places,
+        allPlaces =
+          places.values
+            .filterIsInstance<CategoryPlacesState.Loaded>()
+            .flatMap(CategoryPlacesState.Loaded::places),
+      )
+    }
   }
 
   private fun updateCustomLocation(location: GeoLocation?) {
-    if (_customLocation.value == location) return
-    _customLocation.value = location
+    if (state.value.customLocation == location) return
+    _state.update { it.copy(customLocation = location) }
     updateActiveLocation()
   }
 
   private fun updateActiveLocation() {
-    val next = if (_userLocationEnabled.value) _userLocation.value else _customLocation.value
-    val previous = _activeLocation.value
+    val next =
+      if (state.value.userLocationEnabled) state.value.userLocation else state.value.customLocation
+    val previous = state.value.activeLocation
     if (next == previous) return
 
-    _activeLocation.value = next
-    when {
-      next == null -> clearPlaces()
-      previous == null || !next.hasSameCoordinates(previous) -> refreshActiveCategories()
+    _state.update { it.copy(activeLocation = next) }
+    if (next == null || previous == null || !next.hasSameCoordinates(previous)) {
+      refreshActiveCategories()
     }
   }
 
@@ -455,22 +388,29 @@ class PlacesCoordinator(
     val trimmed = query.trim()
 
     when {
-      trimmed.isEmpty() -> _customLocationSearchResults.value = CustomLocationSearchState.Idle
+      trimmed.isEmpty() ->
+        _state.update { it.copy(customLocationSearchResults = CustomLocationSearchState.Idle) }
       trimmed.length < MIN_CUSTOM_LOCATION_QUERY_LENGTH ->
-        _customLocationSearchResults.value = CustomLocationSearchState.QueryTooShort
+        _state.update {
+          it.copy(customLocationSearchResults = CustomLocationSearchState.QueryTooShort)
+        }
       else -> {
-        _customLocationSearchResults.value = CustomLocationSearchState.Loading
+        _state.update { it.copy(customLocationSearchResults = CustomLocationSearchState.Loading) }
         customLocationSearchJob = scope.launch {
           delay(CUSTOM_LOCATION_SEARCH_DEBOUNCE)
           try {
             val results =
               addressRepository.search(query = trimmed, limit = CUSTOM_LOCATION_SEARCH_LIMIT)
-            _customLocationSearchResults.value = CustomLocationSearchState.Loaded(results)
+            _state.update {
+              it.copy(customLocationSearchResults = CustomLocationSearchState.Loaded(results))
+            }
           } catch (ex: CancellationException) {
             throw ex
           } catch (ex: Exception) {
             reportError(ex.toRequestError())
-            _customLocationSearchResults.value = CustomLocationSearchState.Loaded(emptyList())
+            _state.update {
+              it.copy(customLocationSearchResults = CustomLocationSearchState.Loaded(emptyList()))
+            }
           }
         }
       }
@@ -479,10 +419,10 @@ class PlacesCoordinator(
 
   private fun reportError(error: RequestError) {
     errorClearJob?.cancel()
-    _error.value = error
+    _state.update { it.copy(error = error) }
     errorClearJob = scope.launch {
       delay(ERROR_AUTO_CLEAR)
-      _error.value = null
+      _state.update { it.copy(error = null) }
     }
   }
 
@@ -514,24 +454,3 @@ class PlacesCoordinator(
     const val CUSTOM_LOCATION_SEARCH_LIMIT = 100
   }
 }
-
-private data class PlaceStateSnapshot(
-  val places: Map<PlaceCategory, CategoryPlacesState>,
-  val allPlaces: List<Place>,
-  val activeLocation: GeoLocation?,
-  val userLocation: GeoLocation?,
-  val userLocationAddress: LocationAddressState,
-)
-
-private data class LocationStateSnapshot(
-  val customLocation: GeoLocation?,
-  val customLocationAddress: String,
-  val customLocationSearchResults: CustomLocationSearchState,
-  val userLocationEnabled: Boolean,
-  val searchRadius: PlaceSearchRadius,
-)
-
-private data class LocationAvailabilitySnapshot(
-  val authorization: LocationAuthorization,
-  val isLocationServicesEnabled: Boolean,
-)

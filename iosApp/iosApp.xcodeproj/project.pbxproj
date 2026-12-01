@@ -22,13 +22,10 @@
 		4F678C7B905D65845A4BDB51 /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93DFF26DEB51A16FAA6F6F6F /* UITestSupport.swift */; };
 		56A774E26BD32C33E116A6C4 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87C9FF6C45AC13D186492166 /* MapScreen.swift */; };
 		64E75C774EB567397E4E8BFF /* NearbyPlacesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3749E216D5E23E87B8339B4E /* NearbyPlacesModel.swift */; };
-		6839F4E0B83188C3BBDB70B9 /* PlacesProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E05D4E2EE55CD3704B1D094 /* PlacesProviding.swift */; };
 		6AD776884F44D9355F045FE0 /* light_style.json in Resources */ = {isa = PBXBuildFile; fileRef = F954F8A9CC4247902BFD7B5A /* light_style.json */; };
-		74E2328390003081E3D59F6E /* MapCameraStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE9E91F8FBB41EDDAB8BD52 /* MapCameraStateMachine.swift */; };
 		79A65DFFE9BA8DE3649072F3 /* MapLibreMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439A49C149153E5BC64BBA99 /* MapLibreMapView.swift */; };
 		7AB6989D1C41D1A2877F9598 /* ARCameraMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB8190B75134EDFD7D663E5 /* ARCameraMotion.swift */; };
 		7AC8305FF41ED484BF8B4C31 /* dark_style.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E89613391F5E3CE7C3B793B /* dark_style.json */; };
-		80762B7BFCE34E5DF00E2D83 /* MapCameraStateMachineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A201FE04BA8F2083F23B46D3 /* MapCameraStateMachineTests.swift */; };
 		87842E1663094070C5539061 /* ARSyntheticCameraFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DBC6FD3253F4CBB81D2962B /* ARSyntheticCameraFeed.swift */; };
 		8B576710D33C46E4ED239947 /* PlacesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69665D6347C12403EEDD3EA4 /* PlacesSheet.swift */; };
 		8B6958BC2B6BE39837EA39E8 /* MainScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA752ACAF27B074DF3C67475 /* MainScreen.swift */; };
@@ -37,6 +34,7 @@
 		ABE84F5FC3862F5B4F406674 /* ARCameraScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 840FE9E1605EBA504BEF724B /* ARCameraScreen.swift */; };
 		BBBBC3C12B21C55DEA565F00 /* SmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77D34269A33BF6BF1E601530 /* SmokeUITests.swift */; };
 		C2C6EBF26D6A2F7249B7A70B /* SightlineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19FA6D8DBC610B69E559D89F /* SightlineApp.swift */; };
+		C532255B20F431568F370EEC /* ARCameraInputs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38EFC1336E6B8F8AF7FBA26E /* ARCameraInputs.swift */; };
 		D208FEF7AFFE6AED26C39AAE /* ARCameraBlurStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA206455DACD2F926790FD72 /* ARCameraBlurStateTests.swift */; };
 		DADC53BBD40228ACA5DE753E /* ARCameraLaunchOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E566AF587CC02BAB9E07BDC /* ARCameraLaunchOptions.swift */; };
 		E0B924A393B05C3F6146F8F4 /* ARCameraShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 59681088DAB9643DDEFE8F90 /* ARCameraShaders.metal */; };
@@ -74,7 +72,7 @@
 		22FCF56B91875AF59A4FB242 /* ARCameraModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraModel.swift; sourceTree = "<group>"; };
 		323906AFB18147ABEDEBDB38 /* iosAppUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3749E216D5E23E87B8339B4E /* NearbyPlacesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyPlacesModel.swift; sourceTree = "<group>"; };
-		3BE9E91F8FBB41EDDAB8BD52 /* MapCameraStateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCameraStateMachine.swift; sourceTree = "<group>"; };
+		38EFC1336E6B8F8AF7FBA26E /* ARCameraInputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraInputs.swift; sourceTree = "<group>"; };
 		439A49C149153E5BC64BBA99 /* MapLibreMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLibreMapView.swift; sourceTree = "<group>"; };
 		52E26C366D810F0D96B6FD08 /* ARLiveCameraFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARLiveCameraFeed.swift; sourceTree = "<group>"; };
 		53C952C07E4A8E1D6E68BD65 /* ARCameraOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraOverlay.swift; sourceTree = "<group>"; };
@@ -92,8 +90,6 @@
 		8FB967CAEED073BEF18D1E7B /* ARWindowOrientationObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARWindowOrientationObserver.swift; sourceTree = "<group>"; };
 		93DFF26DEB51A16FAA6F6F6F /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
 		951114D8CC22B4E39EFCAA10 /* ARCameraRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraRenderer.swift; sourceTree = "<group>"; };
-		9E05D4E2EE55CD3704B1D094 /* PlacesProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesProviding.swift; sourceTree = "<group>"; };
-		A201FE04BA8F2083F23B46D3 /* MapCameraStateMachineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCameraStateMachineTests.swift; sourceTree = "<group>"; };
 		A20F11F9660F75332412629E /* Sightline.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sightline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AFB8190B75134EDFD7D663E5 /* ARCameraMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCameraMotion.swift; sourceTree = "<group>"; };
 		B1720870E51445F47D3045A0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -164,7 +160,6 @@
 				FA206455DACD2F926790FD72 /* ARCameraBlurStateTests.swift */,
 				FBE67EC789D6418458B79AF4 /* ARCameraFeedTests.swift */,
 				04D19FF79DF42322D31B8936 /* ARCameraModelTests.swift */,
-				A201FE04BA8F2083F23B46D3 /* MapCameraStateMachineTests.swift */,
 				D72B66DA90AFD19EA84515D3 /* SharedStringsTests.swift */,
 			);
 			path = Tests;
@@ -173,6 +168,7 @@
 		5E7B00D39DE8EF77FD83F8F3 /* ARCamera */ = {
 			isa = PBXGroup;
 			children = (
+				38EFC1336E6B8F8AF7FBA26E /* ARCameraInputs.swift */,
 				22FCF56B91875AF59A4FB242 /* ARCameraModel.swift */,
 				53C952C07E4A8E1D6E68BD65 /* ARCameraOverlay.swift */,
 				840FE9E1605EBA504BEF724B /* ARCameraScreen.swift */,
@@ -187,7 +183,6 @@
 		6492EBBB0C60BE25470F3B5A /* Map */ = {
 			isa = PBXGroup;
 			children = (
-				3BE9E91F8FBB41EDDAB8BD52 /* MapCameraStateMachine.swift */,
 				439A49C149153E5BC64BBA99 /* MapLibreMapView.swift */,
 				87C9FF6C45AC13D186492166 /* MapScreen.swift */,
 			);
@@ -237,7 +232,6 @@
 			children = (
 				019C648EFFA1A4748E934680 /* CategoryPlacesScreen.swift */,
 				3749E216D5E23E87B8339B4E /* NearbyPlacesModel.swift */,
-				9E05D4E2EE55CD3704B1D094 /* PlacesProviding.swift */,
 				69665D6347C12403EEDD3EA4 /* PlacesSheet.swift */,
 			);
 			path = Places;
@@ -430,6 +424,7 @@
 				9B68326461F008A0C0A0FA51 /* ARCameraBlurState.swift in Sources */,
 				4604A31FE8B402CB015B28B7 /* ARCameraCapture.swift in Sources */,
 				F07D617B0B18AA7A204CCDDE /* ARCameraFeed.swift in Sources */,
+				C532255B20F431568F370EEC /* ARCameraInputs.swift in Sources */,
 				DADC53BBD40228ACA5DE753E /* ARCameraLaunchOptions.swift in Sources */,
 				EF84A5A8285EDBD245535C31 /* ARCameraModel.swift in Sources */,
 				7AB6989D1C41D1A2877F9598 /* ARCameraMotion.swift in Sources */,
@@ -443,11 +438,9 @@
 				8CF25FBE673C0BE4238141CC /* ARWindowOrientationObserver.swift in Sources */,
 				418538DAA3B0026C46DAA33C /* CategoryPlacesScreen.swift in Sources */,
 				8B6958BC2B6BE39837EA39E8 /* MainScreen.swift in Sources */,
-				74E2328390003081E3D59F6E /* MapCameraStateMachine.swift in Sources */,
 				79A65DFFE9BA8DE3649072F3 /* MapLibreMapView.swift in Sources */,
 				56A774E26BD32C33E116A6C4 /* MapScreen.swift in Sources */,
 				64E75C774EB567397E4E8BFF /* NearbyPlacesModel.swift in Sources */,
-				6839F4E0B83188C3BBDB70B9 /* PlacesProviding.swift in Sources */,
 				8B576710D33C46E4ED239947 /* PlacesSheet.swift in Sources */,
 				FF5892B4FB11915DE0A6A790 /* SharedResources+SwiftUI.swift in Sources */,
 				C2C6EBF26D6A2F7249B7A70B /* SightlineApp.swift in Sources */,
@@ -461,7 +454,6 @@
 				D208FEF7AFFE6AED26C39AAE /* ARCameraBlurStateTests.swift in Sources */,
 				2C6C2E2BA562BFFE527163FE /* ARCameraFeedTests.swift in Sources */,
 				380FDB88648CB100FEC5D561 /* ARCameraModelTests.swift in Sources */,
-				80762B7BFCE34E5DF00E2D83 /* MapCameraStateMachineTests.swift in Sources */,
 				27D4230154068AAAB22DD96D /* SharedStringsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -17,7 +17,7 @@ struct ARPlacement: Identifiable, Equatable {
 }
 
 /// States the AR camera screen: owns the Metal renderer and the camera/motion feed, observes the
-/// shared places model directly, and drives the overlay layout. Main-thread confined, matching the
+/// two AR-relevant Places inputs, and drives the overlay layout. Main-thread confined, matching the
 /// shared scene session's scratch-state contract.
 @MainActor
 @Observable
@@ -27,7 +27,7 @@ final class ARCameraModel {
     let renderer: ARCameraRenderer?
     let options: ARCameraLaunchOptions
 
-    private let nearby: any PlacesProviding
+    private let inputs: ARCameraInputs
     private let feed: any ARCameraFeed
     private let scene: ArSceneSession
 
@@ -63,7 +63,7 @@ final class ARCameraModel {
     private var displayScale: CGFloat = 3
     private var cameraLocation: GeoLocation?
     private var lastHoleRects: [ARHoleRect] = []
-    private var observationGeneration = 0
+    private(set) var recomputeCount = 0
 
     private static let layoutConfig = MarkerLayoutConfig(
         minMarkerHeight: 72,
@@ -84,12 +84,12 @@ final class ARCameraModel {
     private static let cornerRadius: CGFloat = 16
 
     init(
-        nearby: any PlacesProviding,
+        inputs: ARCameraInputs,
         options: ARCameraLaunchOptions,
         feed: any ARCameraFeed,
         renderer: ARCameraRenderer?
     ) {
-        self.nearby = nearby
+        self.inputs = inputs
         self.options = options
         self.feed = feed
         self.renderer = renderer
@@ -102,7 +102,7 @@ final class ARCameraModel {
     }
 
     static func makeDefault(
-        nearby: any PlacesProviding,
+        inputs: ARCameraInputs,
         options: ARCameraLaunchOptions = .current
     ) -> ARCameraModel {
         let renderer = MTLCreateSystemDefaultDevice().flatMap { device in
@@ -113,7 +113,7 @@ final class ARCameraModel {
             )
         }
         let model = ARCameraModel(
-            nearby: nearby,
+            inputs: inputs,
             options: options,
             feed: ARCameraFeedFactory.make(options: options),
             renderer: renderer
@@ -151,7 +151,7 @@ final class ARCameraModel {
         }
         feed.start(renderer: renderer)
         isSynthetic = feed.isSynthetic
-        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
+        cameraLocation = feed.cameraLocation(live: inputs.activeLocation)
         statusText = feed.statusText
         Self.log.info(
             "start: \(self.isSynthetic ? "synthetic" : "live", privacy: .public) feed, camera \(self.feed.isCameraAvailable ? "present" : "absent", privacy: .public)"
@@ -170,14 +170,13 @@ final class ARCameraModel {
         } else {
             renderer?.setBlurEnabled(blurEnabled, animated: true)
         }
-        observationGeneration &+= 1
         observePlaces()
         recompute()
     }
 
     private func stop() {
         isRunning = false
-        observationGeneration &+= 1
+        inputs.setObserver(nil)
         feed.stop()
         renderer?.clearCameraTexture()
         renderer?.setBlurEnabled(false, animated: false)
@@ -190,7 +189,7 @@ final class ARCameraModel {
         Self.log.notice("camera unavailable: \(self.statusText, privacy: .public)")
         isSynthetic = false
         renderer?.setSyntheticTexture(nil)
-        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
+        cameraLocation = feed.cameraLocation(live: inputs.activeLocation)
         recompute()
     }
 
@@ -206,34 +205,24 @@ final class ARCameraModel {
         Self.log.info("camera access granted while in Settings")
         feed.resumeAfterSettings(renderer: renderer)
         unavailability = nil
-        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
+        cameraLocation = feed.cameraLocation(live: inputs.activeLocation)
         statusText = feed.statusText
         recompute()
     }
 
     // MARK: - Places observation
 
-    /// Rearms one-shot observation of the shared places model. Each `start()` bumps the generation,
-    /// so a registration that fires after `stop()` cannot recompute or rearm itself.
+    /// Subscribes to the two Places inputs the AR scene depends on. `ARCameraInputs` only notifies
+    /// when its values actually differ, so unrelated places-state emissions stay quiet.
     private func observePlaces() {
-        let generation = observationGeneration
-        withObservationTracking {
-            _ = nearby.allPlaces
-            _ = nearby.activeLocation
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self,
-                      self.isRunning,
-                      self.observationGeneration == generation
-                else { return }
-                self.placesChanged()
-                self.observePlaces()
-            }
+        inputs.setObserver { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.placesChanged()
         }
     }
 
     private func placesChanged() {
-        cameraLocation = feed.cameraLocation(live: nearby.activeLocation)
+        cameraLocation = feed.cameraLocation(live: inputs.activeLocation)
         recompute()
     }
 
@@ -333,6 +322,7 @@ final class ARCameraModel {
     // MARK: - Layout
 
     private func recompute() {
+        recomputeCount += 1
         let frame = scene.evaluate(input: sceneInput())
         pitchOutOfRange = frame.pitchOutOfRange
         currentPage = Int(frame.currentPage)
@@ -407,8 +397,10 @@ final class ARCameraModel {
             topInset: Float(safeAreaInsets.top),
             screenRotation: screenRotation,
             povLocation: cameraLocation,
-            places: feed.scenePlaces(live: nearby.allPlaces),
+            places: feed.scenePlaces(live: inputs.places),
             rotationMatrix: nil,
+            orientation: nil,
+            previouslyVisibleIds: [],
             isObscured: sheetObscuresCamera
         )
     }

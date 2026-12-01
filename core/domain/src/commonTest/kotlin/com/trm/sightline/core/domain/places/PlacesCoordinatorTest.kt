@@ -3,7 +3,6 @@ package com.trm.sightline.core.domain.places
 import com.trm.sightline.core.common.RequestError
 import com.trm.sightline.core.common.location.LocationAuthorization
 import com.trm.sightline.core.common.location.LocationProvider
-import com.trm.sightline.core.common.location.LocationSettingsState
 import com.trm.sightline.core.domain.AddressRepository
 import com.trm.sightline.core.domain.PlacesRepository
 import com.trm.sightline.core.domain.UserPreferencesRepository
@@ -68,9 +67,9 @@ class PlacesCoordinatorTest {
     val harness = harness()
     runCurrent()
 
-    assertEquals(emptyMap(), harness.coordinator.places.value)
-    assertEquals(emptyList(), harness.coordinator.allPlaces.value)
-    assertNull(harness.coordinator.activeLocation.value)
+    assertEquals(emptyMap(), harness.coordinator.state.value.places)
+    assertEquals(emptyList(), harness.coordinator.state.value.allPlaces)
+    assertNull(harness.coordinator.state.value.activeLocation)
     assertEquals(emptyList(), harness.places.queries)
   }
 
@@ -78,13 +77,13 @@ class PlacesCoordinatorTest {
   fun togglingACategoryOnShowsLoadingAndFetchesAfterOneSecond() = runTest {
     val harness = harness(preferences = prefsWithKrakow())
     runCurrent()
-    assertEquals(krakow, harness.coordinator.activeLocation.value)
+    assertEquals(krakow, harness.coordinator.state.value.activeLocation)
 
     harness.coordinator.onTogglePlaceCategory(PlaceCategory.FoodDrink)
 
     assertEquals(
       CategoryPlacesState.Loading,
-      harness.coordinator.places.value[PlaceCategory.FoodDrink],
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
     )
 
     runCurrent()
@@ -108,29 +107,48 @@ class PlacesCoordinatorTest {
     )
     assertEquals(
       CategoryPlacesState.Loaded(emptyList()),
-      harness.coordinator.places.value[PlaceCategory.FoodDrink],
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
     )
   }
 
   @Test
-  fun togglingACategoryOnWithoutAnActiveLocationShowsLoadingThenDropsIt() = runTest {
-    val harness = harness()
+  fun togglingACategoryOnWithoutAnActiveLocationKeepsLoadingUntilTheLocationResolves() = runTest {
+    val harness = harness(preferences = StubUserPreferencesRepository(userLocationEnabled = true))
     runCurrent()
-    assertNull(harness.coordinator.activeLocation.value)
+    assertNull(harness.coordinator.state.value.activeLocation)
 
     harness.coordinator.onTogglePlaceCategory(PlaceCategory.FoodDrink)
 
     assertEquals(
       CategoryPlacesState.Loading,
-      harness.coordinator.places.value[PlaceCategory.FoodDrink],
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
     )
 
     advanceTimeBy(1.seconds)
     runCurrent()
 
-    assertNull(harness.coordinator.places.value[PlaceCategory.FoodDrink])
-    assertTrue(harness.coordinator.places.value.isEmpty())
+    assertEquals(
+      CategoryPlacesState.Loading,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
+    )
     assertEquals(emptyList(), harness.places.queries)
+
+    harness.location.emit(warsaw)
+    runCurrent()
+
+    assertEquals(warsaw, harness.coordinator.state.value.activeLocation)
+    assertEquals(
+      RecordedPlaceQuery(
+        category = PlaceCategory.FoodDrink,
+        latitude = warsaw.latitude,
+        longitude = warsaw.longitude,
+        radiusMeters = 1_000f,
+      ),
+      harness.places.queries.single(),
+    )
+    assertTrue(
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
+    )
   }
 
   @Test
@@ -143,13 +161,13 @@ class PlacesCoordinatorTest {
     runCurrent()
     harness.coordinator.onTogglePlaceCategory(PlaceCategory.FoodDrink)
 
-    assertNull(harness.coordinator.places.value[PlaceCategory.FoodDrink])
+    assertNull(harness.coordinator.state.value.places[PlaceCategory.FoodDrink])
 
     advanceTimeBy(5.seconds)
     runCurrent()
 
     assertEquals(emptyList(), harness.places.queries)
-    assertTrue(harness.coordinator.places.value.isEmpty())
+    assertTrue(harness.coordinator.state.value.places.isEmpty())
   }
 
   @Test
@@ -168,8 +186,8 @@ class PlacesCoordinatorTest {
     advanceTimeBy(20.seconds)
     runCurrent()
 
-    assertNull(harness.coordinator.places.value[PlaceCategory.FoodDrink])
-    assertEquals(emptyList(), harness.coordinator.allPlaces.value)
+    assertNull(harness.coordinator.state.value.places[PlaceCategory.FoodDrink])
+    assertEquals(emptyList(), harness.coordinator.state.value.allPlaces)
   }
 
   @Test
@@ -184,7 +202,7 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       CategoryPlacesState.Loaded(listOf(nearPlace, farPlace)),
-      harness.coordinator.places.value[PlaceCategory.FoodDrink],
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
     )
   }
 
@@ -203,7 +221,7 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       setOf(PlaceCategory.FoodDrink.name, PlaceCategory.Health.name),
-      harness.coordinator.allPlaces.value.map(Place::id).toSet(),
+      harness.coordinator.state.value.allPlaces.map(Place::id).toSet(),
     )
   }
 
@@ -218,18 +236,18 @@ class PlacesCoordinatorTest {
     runCurrent()
     advanceTimeBy(34.seconds)
     runCurrent()
-    assertNull(harness.coordinator.error.value)
+    assertNull(harness.coordinator.state.value.error)
 
     advanceTimeBy(2.seconds)
     runCurrent()
 
-    assertEquals(RequestError.IO, harness.coordinator.error.value)
-    assertNull(harness.coordinator.places.value[PlaceCategory.FoodDrink])
+    assertEquals(RequestError.IO, harness.coordinator.state.value.error)
+    assertNull(harness.coordinator.state.value.places[PlaceCategory.FoodDrink])
 
     advanceTimeBy(4.seconds)
     runCurrent()
 
-    assertNull(harness.coordinator.error.value)
+    assertNull(harness.coordinator.state.value.error)
   }
 
   @Test
@@ -242,39 +260,39 @@ class PlacesCoordinatorTest {
     advanceTimeBy(1.seconds)
     runCurrent()
 
-    assertTrue(harness.coordinator.error.value is RequestError.Other)
-    assertNull(harness.coordinator.places.value[PlaceCategory.FoodDrink])
+    assertTrue(harness.coordinator.state.value.error is RequestError.Other)
+    assertNull(harness.coordinator.state.value.places[PlaceCategory.FoodDrink])
   }
 
   @Test
   fun activeLocationPrefersUserLocationAndKeepsTheSavedCustomLocation() = runTest {
     val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
     runCurrent()
-    assertEquals(true, harness.coordinator.userLocationEnabled.value)
-    assertNull(harness.coordinator.activeLocation.value)
+    assertEquals(true, harness.coordinator.state.value.userLocationEnabled)
+    assertNull(harness.coordinator.state.value.activeLocation)
 
     harness.location.emit(warsaw)
     runCurrent()
 
-    assertEquals(warsaw, harness.coordinator.userLocation.value)
-    assertEquals(warsaw, harness.coordinator.activeLocation.value)
+    assertEquals(warsaw, harness.coordinator.state.value.userLocation)
+    assertEquals(warsaw, harness.coordinator.state.value.activeLocation)
     assertEquals(
       GeoLocation(latitude = krakow.latitude, longitude = krakow.longitude),
-      harness.coordinator.customLocation.value,
+      harness.coordinator.state.value.customLocation,
     )
 
     harness.coordinator.setUserLocationEnabled(false)
     runCurrent()
 
-    assertEquals(krakow, harness.coordinator.activeLocation.value)
-    assertEquals(krakowAddress, harness.coordinator.customLocationAddress.value)
+    assertEquals(krakow, harness.coordinator.state.value.activeLocation)
+    assertEquals(krakowAddress, harness.coordinator.state.value.customLocationAddress)
     assertEquals(savedKrakow, harness.preferences.savedCustomLocation)
     assertEquals(emptyList(), harness.preferences.customLocationWrites)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
 
   @Test
-  fun clearingTheActiveLocationClearsPlacesAndRestoresThemWhenItReturns() = runTest {
+  fun clearingTheActiveLocationKeepsCategoriesLoadingAndRestoresThemWhenItReturns() = runTest {
     val harness = harness(preferences = prefsWithKrakow())
     runCurrent()
 
@@ -282,20 +300,23 @@ class PlacesCoordinatorTest {
     advanceTimeBy(1.seconds)
     runCurrent()
     assertTrue(
-      harness.coordinator.places.value[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
     )
 
     harness.coordinator.setUserLocationEnabled(true)
     runCurrent()
 
-    assertNull(harness.coordinator.activeLocation.value)
-    assertTrue(harness.coordinator.places.value.isEmpty())
-    assertEquals(emptyList(), harness.coordinator.allPlaces.value)
+    assertNull(harness.coordinator.state.value.activeLocation)
+    assertEquals(
+      CategoryPlacesState.Loading,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
+    )
+    assertEquals(emptyList(), harness.coordinator.state.value.allPlaces)
 
     harness.location.emit(warsaw)
     runCurrent()
 
-    assertEquals(warsaw, harness.coordinator.activeLocation.value)
+    assertEquals(warsaw, harness.coordinator.state.value.activeLocation)
     assertEquals(
       RecordedPlaceQuery(
         category = PlaceCategory.FoodDrink,
@@ -306,7 +327,7 @@ class PlacesCoordinatorTest {
       harness.places.queries.last(),
     )
     assertTrue(
-      harness.coordinator.places.value[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
     )
   }
 
@@ -324,14 +345,14 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       CategoryPlacesState.Loading,
-      harness.coordinator.places.value[PlaceCategory.FoodDrink],
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
       "A radius refetch kept the stale loaded places on screen.",
     )
-    assertEquals(emptyList(), harness.coordinator.allPlaces.value)
+    assertEquals(emptyList(), harness.coordinator.state.value.allPlaces)
 
     runCurrent()
 
-    assertEquals(PlaceSearchRadius.TwoKilometers, harness.coordinator.searchRadius.value)
+    assertEquals(PlaceSearchRadius.TwoKilometers, harness.coordinator.state.value.searchRadius)
     assertEquals(2_000f, harness.places.queries.last().radiusMeters)
     assertEquals(2, harness.places.queries.size)
     assertEquals(
@@ -360,13 +381,13 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       CategoryPlacesState.Loading,
-      harness.coordinator.places.value[PlaceCategory.FoodDrink],
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
       "A location refetch kept the stale loaded places on screen.",
     )
 
     runCurrent()
 
-    assertEquals(warsaw, harness.coordinator.activeLocation.value)
+    assertEquals(warsaw, harness.coordinator.state.value.activeLocation)
     assertEquals(warsaw.latitude, harness.places.queries.last().latitude)
     assertEquals(2, harness.places.queries.size)
   }
@@ -380,10 +401,10 @@ class PlacesCoordinatorTest {
     harness.location.emit(warsaw)
     runCurrent()
 
-    assertEquals(warsaw, harness.coordinator.userLocation.value)
+    assertEquals(warsaw, harness.coordinator.state.value.userLocation)
     assertEquals(
       LocationAddressState.Loading(""),
-      harness.coordinator.userLocationAddress.value,
+      harness.coordinator.state.value.userLocationAddress,
     )
 
     advanceTimeBy(999.milliseconds)
@@ -396,7 +417,7 @@ class PlacesCoordinatorTest {
     assertEquals(warsaw.latitude to warsaw.longitude, harness.address.reverseGeocodeCalls.single())
     assertEquals(
       LocationAddressState.Loaded("Warsaw, Poland"),
-      harness.coordinator.userLocationAddress.value,
+      harness.coordinator.state.value.userLocationAddress,
     )
   }
 
@@ -411,7 +432,7 @@ class PlacesCoordinatorTest {
     runCurrent()
     assertEquals(
       LocationAddressState.Loaded("Warsaw, Poland"),
-      harness.coordinator.userLocationAddress.value,
+      harness.coordinator.state.value.userLocationAddress,
     )
 
     harness.location.emit(krakow)
@@ -419,7 +440,7 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       LocationAddressState.Loading("Warsaw, Poland"),
-      harness.coordinator.userLocationAddress.value,
+      harness.coordinator.state.value.userLocationAddress,
     )
   }
 
@@ -437,14 +458,14 @@ class PlacesCoordinatorTest {
     harness.coordinator.onTogglePlaceCategory(PlaceCategory.Health)
     advanceTimeBy(1.seconds)
     runCurrent()
-    assertEquals(2, harness.coordinator.places.value.size)
+    assertEquals(2, harness.coordinator.state.value.places.size)
 
     harness.coordinator.onTogglePlaceCategory(PlaceCategory.FoodDrink)
 
-    assertEquals(setOf(PlaceCategory.Health), harness.coordinator.places.value.keys)
+    assertEquals(setOf(PlaceCategory.Health), harness.coordinator.state.value.places.keys)
     assertEquals(
       listOf(PlaceCategory.Health.name),
-      harness.coordinator.allPlaces.value.map(Place::id),
+      harness.coordinator.state.value.allPlaces.map(Place::id),
     )
   }
 
@@ -473,12 +494,12 @@ class PlacesCoordinatorTest {
   fun turningLocationServicesOffDisablesUserLocation() = runTest {
     val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
     runCurrent()
-    assertEquals(true, harness.coordinator.userLocationEnabled.value)
+    assertEquals(true, harness.coordinator.state.value.userLocationEnabled)
 
     harness.location.setLocationEnabled(false)
     runCurrent()
 
-    assertEquals(false, harness.coordinator.userLocationEnabled.value)
+    assertEquals(false, harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
 
@@ -496,7 +517,7 @@ class PlacesCoordinatorTest {
     harness.location.setLocationEnabled(false)
     runCurrent()
 
-    assertEquals(false, harness.coordinator.userLocationEnabled.value)
+    assertEquals(false, harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
 
@@ -530,12 +551,11 @@ class PlacesCoordinatorTest {
   fun deniedAuthorizationAutomaticallyDisablesUserLocation() = runTest {
     val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
     runCurrent()
-    assertTrue(harness.coordinator.userLocationEnabled.value)
+    assertTrue(harness.coordinator.state.value.userLocationEnabled)
 
     harness.location.setAuthorization(LocationAuthorization.Denied)
     runCurrent()
 
-    assertFalse(harness.coordinator.userLocationEnabled.value)
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
@@ -544,12 +564,11 @@ class PlacesCoordinatorTest {
   fun restrictedAuthorizationAutomaticallyDisablesUserLocation() = runTest {
     val harness = harness(preferences = prefsWithKrakow(userLocationEnabled = true))
     runCurrent()
-    assertTrue(harness.coordinator.userLocationEnabled.value)
+    assertTrue(harness.coordinator.state.value.userLocationEnabled)
 
     harness.location.setAuthorization(LocationAuthorization.Restricted)
     runCurrent()
 
-    assertFalse(harness.coordinator.userLocationEnabled.value)
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
@@ -563,7 +582,6 @@ class PlacesCoordinatorTest {
     harness.coordinator.setUserLocationEnabled(true)
     runCurrent()
 
-    assertFalse(harness.coordinator.userLocationEnabled.value)
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(false, harness.preferences.userLocationEnabledWrites.last())
   }
@@ -574,7 +592,6 @@ class PlacesCoordinatorTest {
     harness.location.setAuthorization(LocationAuthorization.Denied)
     runCurrent()
 
-    assertFalse(harness.coordinator.userLocationEnabled.value)
     assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
@@ -588,7 +605,7 @@ class PlacesCoordinatorTest {
     harness.coordinator.setUserLocationEnabled(true)
     runCurrent()
 
-    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(false, harness.preferences.userLocationEnabledWrites.last())
   }
 
@@ -604,13 +621,13 @@ class PlacesCoordinatorTest {
       harness.coordinator.state.value.isLocationServicesEnabled,
       "A platform-only change should stay invisible until the flow is collected again.",
     )
-    assertTrue(harness.coordinator.userLocationEnabled.value)
+    assertTrue(harness.coordinator.state.value.userLocationEnabled)
 
     harness.coordinator.refreshLocationSettings()
     runCurrent()
 
     assertFalse(harness.coordinator.state.value.isLocationServicesEnabled)
-    assertFalse(harness.coordinator.userLocationEnabled.value)
+    assertFalse(harness.coordinator.state.value.userLocationEnabled)
     assertEquals(listOf(false), harness.preferences.userLocationEnabledWrites)
   }
 
@@ -631,19 +648,19 @@ class PlacesCoordinatorTest {
     harness.coordinator.setCustomLocationAddress("")
     assertEquals(
       CustomLocationSearchState.Idle,
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
 
     harness.coordinator.setCustomLocationAddress("   ")
     assertEquals(
       CustomLocationSearchState.Idle,
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
 
     harness.coordinator.setCustomLocationAddress("ab")
     assertEquals(
       CustomLocationSearchState.QueryTooShort,
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
 
     advanceTimeBy(5.seconds)
@@ -671,7 +688,7 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       CustomLocationSearchState.Loading,
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
 
     runCurrent()
@@ -688,7 +705,7 @@ class PlacesCoordinatorTest {
     )
     assertEquals(
       CustomLocationSearchState.Loaded(results),
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
   }
 
@@ -731,18 +748,18 @@ class PlacesCoordinatorTest {
 
     assertEquals(
       GeoLocation(latitude = warsaw.latitude, longitude = warsaw.longitude),
-      harness.coordinator.activeLocation.value,
+      harness.coordinator.state.value.activeLocation,
     )
-    assertEquals("Warsaw, Poland", harness.coordinator.customLocationAddress.value)
+    assertEquals("Warsaw, Poland", harness.coordinator.state.value.customLocationAddress)
     assertEquals(
       CustomLocationSearchState.Idle,
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
     assertEquals(listOf(selection), harness.preferences.customLocationWrites)
   }
 
   @Test
-  fun editingTheCustomLocationSearchClearsPlacesAndCancelRestoresTheSavedLocation() = runTest {
+  fun editingTheCustomLocationSearchKeepsCategoriesLoadingAndCancelRestoresThem() = runTest {
     val harness = harness(preferences = prefsWithKrakow())
     runCurrent()
 
@@ -750,27 +767,31 @@ class PlacesCoordinatorTest {
     advanceTimeBy(1.seconds)
     runCurrent()
     assertTrue(
-      harness.coordinator.places.value[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
     )
 
     harness.coordinator.setCustomLocationAddress("Warsaw")
     runCurrent()
 
-    assertNull(harness.coordinator.activeLocation.value)
-    assertNull(harness.coordinator.customLocation.value)
-    assertTrue(harness.coordinator.places.value.isEmpty())
+    assertNull(harness.coordinator.state.value.activeLocation)
+    assertNull(harness.coordinator.state.value.customLocation)
+    assertEquals(
+      CategoryPlacesState.Loading,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink],
+    )
+    assertEquals(emptyList(), harness.coordinator.state.value.allPlaces)
 
     harness.coordinator.cancelCustomLocationSearch()
     runCurrent()
 
-    assertEquals(krakow, harness.coordinator.activeLocation.value)
-    assertEquals(krakowAddress, harness.coordinator.customLocationAddress.value)
+    assertEquals(krakow, harness.coordinator.state.value.activeLocation)
+    assertEquals(krakowAddress, harness.coordinator.state.value.customLocationAddress)
     assertEquals(
       CustomLocationSearchState.Idle,
-      harness.coordinator.customLocationSearchResults.value,
+      harness.coordinator.state.value.customLocationSearchResults,
     )
     assertTrue(
-      harness.coordinator.places.value[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
+      harness.coordinator.state.value.places[PlaceCategory.FoodDrink] is CategoryPlacesState.Loaded,
     )
   }
 
@@ -795,7 +816,7 @@ class PlacesCoordinatorTest {
     runCurrent()
 
     assertEquals(listOf(second), harness.preferences.lastMapPositionWrites)
-    assertEquals(second, harness.coordinator.lastMapPosition.value)
+    assertEquals(second, harness.coordinator.state.value.lastMapPosition)
   }
 
   @Test
@@ -1103,7 +1124,4 @@ private class StubLocationProvider : LocationProvider {
   }
 
   override val authorizationState: Flow<LocationAuthorization> = authorization
-
-  override suspend fun checkLocationSettings(): LocationSettingsState =
-    LocationSettingsState.Enabled
 }

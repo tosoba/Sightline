@@ -36,7 +36,7 @@ Run the Android and shared Kotlin gate from the repo root:
 ./gradlew test
 ```
 
-`test` runs the Android app and feature-module unit tests plus the `testAndroidHostTest` suites of the KMP modules (`core:model`, `core:domain`, `core:common`, `core:data`, `core:datastore`, `api:photon`, `core:ar`).
+`test` runs the Android app and feature-module unit tests plus the `testAndroidHostTest` suites of the KMP modules (`core:model`, `core:domain`, `core:common`, `core:data`, `core:datastore`, `core:ar`).
 The iOS shared suite runs on the simulator separately:
 
 ```sh

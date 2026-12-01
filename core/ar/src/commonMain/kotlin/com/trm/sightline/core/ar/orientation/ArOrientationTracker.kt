@@ -23,8 +23,8 @@ data class RotationMatrix(
 
 /**
  * Converts Core Motion attitude into the triple Android's `SensorManager.getOrientation` produces
- * for `remapCoordinateSystem(R, AXIS_X, AXIS_Z)` (Sightline's `OrientationManager.Mode.AR`), then
- * applies the same low-pass the Android sensor listener applies.
+ * for `remapCoordinateSystem(R, AXIS_X, AXIS_Z)` (Android's AR axis mapping), then applies the same
+ * low-pass the Android sensor listener applies.
  *
  * The remap makes the new device Y axis `-Z`, i.e. the rear camera axis, so the Android triple
  * means: azimuth = compass bearing of the camera direction, pitch = how far the camera points down,

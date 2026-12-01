@@ -3,6 +3,7 @@ package com.trm.sightline.core.ar.scene
 import com.trm.sightline.core.ar.layout.MarkerLayoutConfig
 import com.trm.sightline.core.ar.layout.MarkerSizingMode
 import com.trm.sightline.core.ar.math.ScreenRotation
+import com.trm.sightline.core.ar.orientation.Orientation
 import com.trm.sightline.core.ar.orientation.RotationMatrix
 import com.trm.sightline.core.ar.orientation.pitchedDownFacing
 import com.trm.sightline.core.ar.orientation.rolledFacing
@@ -17,6 +18,7 @@ import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -50,6 +52,23 @@ class ArSceneSessionTest {
   // One row per page: usableHeight 250 -> rows 1, height 100, baseY 110.
   private val pagedConfig = config.copy(maxRows = 1)
 
+  private val responsiveConfig =
+    MarkerLayoutConfig(
+      minMarkerHeight = 100f,
+      maxMarkerHeight = 400f,
+      minMarkerWidth = 100f,
+      maxMarkerWidth = 400f,
+      targetMarkerWidth = 160f,
+      minWidthDivisor = 1,
+      maxWidthDivisor = 4,
+      minRows = 1,
+      maxRows = 8,
+      verticalSpacing = 20f,
+      overlapGuardFraction = 0.5f,
+      topPadding = 10f,
+      sizingMode = MarkerSizingMode.FitRows,
+    )
+
   private fun scene(
     config: MarkerLayoutConfig = this.config,
     maxVisiblePages: Int = 3,
@@ -73,6 +92,8 @@ class ArSceneSessionTest {
     places: List<ArScenePlace>,
     povLocation: GeoLocation? = camera,
     rotationMatrix: RotationMatrix? = null,
+    orientation: Orientation? = null,
+    previouslyVisibleIds: Set<String> = emptySet(),
     screenRotation: ScreenRotation = ScreenRotation.ROTATION_0,
     isObscured: Boolean = false,
     viewportWidthPx: Int = 1080,
@@ -91,6 +112,8 @@ class ArSceneSessionTest {
       povLocation = povLocation,
       places = places,
       rotationMatrix = rotationMatrix,
+      orientation = orientation,
+      previouslyVisibleIds = previouslyVisibleIds,
       isObscured = isObscured,
     )
 
@@ -238,6 +261,100 @@ class ArSceneSessionTest {
   }
 
   @Test
+  fun `an explicit orientation drives the frame without a rotation matrix`() {
+    val frame =
+      scene().evaluate(
+        input(
+          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+          orientation = Orientation(azimuth = 0f),
+        )
+      )
+
+    assertNotNull(frame.orientation)
+    assertEquals(0f, frame.orientation.azimuth)
+    assertFalse(frame.pitchOutOfRange)
+    assertEquals(1, frame.placements.size)
+  }
+
+  @Test
+  fun `an explicit orientation beyond the shared pitch limit suppresses placements`() {
+    val frame =
+      scene().evaluate(
+        input(
+          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+          orientation = Orientation(pitch = (50.0 * PI / 180.0).toFloat()),
+        )
+      )
+
+    assertTrue(frame.pitchOutOfRange)
+    assertTrue(frame.placements.isEmpty())
+  }
+
+  @Test
+  fun `an explicit orientation replaces the stored rotation matrix pose`() {
+    val session = scene()
+    session.updateRotationMatrix(uprightFacing(PI / 2))
+
+    val frame =
+      session.evaluate(
+        input(
+          places = listOf(ArScenePlace(place("ahead", 0.0, 100.0))),
+          orientation = Orientation(azimuth = 0f),
+        )
+      )
+
+    assertEquals(0f, frame.orientation?.azimuth)
+  }
+
+  @Test
+  fun `resizing the viewport between frames recomputes the card layout`() {
+    val session = scene(config = responsiveConfig)
+    session.updateRotationMatrix(uprightFacing(0.0))
+    val places = listOf(ArScenePlace(place("ahead", 0.0, 100.0)))
+
+    val portrait =
+      session.evaluate(
+        input(
+          places = places,
+          viewportWidthPx = 400,
+          viewportHeightPx = 800,
+          usableWidth = 400f,
+          usableHeight = 800f,
+          topInset = 0f,
+        )
+      )
+    val landscape =
+      session.evaluate(
+        input(
+          places = places,
+          viewportWidthPx = 900,
+          viewportHeightPx = 300,
+          usableWidth = 900f,
+          usableHeight = 300f,
+          topInset = 0f,
+        )
+      )
+
+    assertEquals(6, portrait.layout.rows)
+    assertEquals(2, landscape.layout.rows)
+    assertNotEquals(portrait.layout.markerWidth, landscape.layout.markerWidth)
+    assertNotEquals(portrait.layout.markerHeight, landscape.layout.markerHeight)
+    assertEquals(1, portrait.placements.size)
+    assertEquals(1, landscape.placements.size)
+  }
+
+  @Test
+  fun `restoring previously visible ids follows their page on the first frame`() {
+    val frame = scene(config = pagedConfig).let { session ->
+      session.updateRotationMatrix(uprightFacing(0.0))
+      session.evaluate(pagedInput(pages = 3, previouslyVisibleIds = setOf("p3")))
+    }
+
+    assertEquals(2, frame.currentPage)
+    assertEquals(listOf("p3"), frame.placements.map { it.id })
+  }
+
+  @Test
   fun `updateRotationMatrix stores the pose used by later frames`() {
     val session = scene()
 
@@ -332,11 +449,13 @@ class ArSceneSessionTest {
     pages: Int = 3,
     povLocation: GeoLocation = camera,
     screenRotation: ScreenRotation = ScreenRotation.ROTATION_0,
+    previouslyVisibleIds: Set<String> = emptySet(),
   ): ArSceneInput =
     input(
       places = (1..pages).map { index -> ArScenePlace(place("p$index", 0.0, 100.0 + index * 50.0)) },
       povLocation = povLocation,
       screenRotation = screenRotation,
+      previouslyVisibleIds = previouslyVisibleIds,
       viewportHeightPx = 300,
       usableHeight = 250f,
     )

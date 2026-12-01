@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="back">Back</string>
     <string name="camera_access_denied">Camera access denied</string>
     <string name="camera_label">Camera</string>
     <string name="camera_not_available">No camera is available on this device.</string>
@@ -18,6 +19,7 @@
     <string name="error_connection">A connection error occurred.</string>
     <string name="error_server">A server error occurred - try again later.</string>
     <string name="error_unknown">An unknown error occurred - try again later.</string>
+    <string name="grant_camera_permission">Grant camera permission</string>
     <string name="hold_phone_upright">Hold the phone upright to see places</string>
     <string name="live_camera">Live camera</string>
     <string name="loading">Loading...</string>
@@ -26,6 +28,8 @@
     <string name="loading_nearby_places">Loading nearby places...</string>
     <string name="location_access_off">Location access is off</string>
     <string name="location_address_not_found">Location address not found.</string>
+    <string name="location_disabled_message">Device location is turned off. Enable it in Settings to use this feature.</string>
+    <string name="location_disabled_title">Location is disabled</string>
     <string name="map_fetching_places">Fetching places...</string>
     <string name="map_label">Map</string>
     <string name="map_place_summary">%1$s, 1 place</string>
@@ -40,6 +44,7 @@
     <string name="off">Off</string>
     <string name="on">On</string>
     <string name="open_category">Open %1$s, %2$s</string>
+    <string name="open_in_google_maps">Open in Google Maps</string>
     <string name="open_in_maps">Open %1$s in Maps</string>
     <string name="open_settings">Open Settings</string>
     <string name="osm_attribution">© OpenStreetMap contributors</string>
@@ -62,6 +67,7 @@
     <string name="places_summary">%1$s, %2$s</string>
     <string name="query_too_short">Your query must be at least 3 characters long.</string>
     <string name="search_radius">Search radius, %1$s</string>
+    <string name="select_max_range">Select max range:</string>
     <string name="select_category_hint">Selecting a category in Places &amp; Location loads nearby places</string>
     <string name="set_location">Set location</string>
     <string name="starting_camera">Starting camera...</string>

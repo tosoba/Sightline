@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="back_content_description">Back</string>
-    <string name="my_location_content_description">My location</string>
-    <string name="openstreetmap_attribution" translatable="false">Data (c) OpenStreetMap contributors - ODbL</string>
-</resources>

@@ -10,34 +10,26 @@ import android.graphics.drawable.VectorDrawable
 import android.os.Bundle
 import android.text.TextPaint
 import android.text.TextUtils
-import androidx.annotation.MainThread
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.withSave
-import com.trm.sightline.core.ar.layout.MarkerLayoutCalculator
 import com.trm.sightline.core.ar.layout.MarkerLayoutConfig
-import com.trm.sightline.core.ar.layout.MarkerLayoutGeometry
-import com.trm.sightline.core.ar.layout.MarkerSlotSession
-import com.trm.sightline.core.ar.math.MarkerSlotTarget
 import com.trm.sightline.core.ar.math.RoundedRectF
-import com.trm.sightline.core.ar.math.markerRect
-import com.trm.sightline.core.ar.model.ARMarker
-import com.trm.sightline.core.ar.model.MarkersPagingState
+import com.trm.sightline.core.ar.scene.ArSceneFrame
+import com.trm.sightline.core.ar.scene.ArSceneInput
+import com.trm.sightline.core.ar.scene.ArScenePlacement
+import com.trm.sightline.core.ar.scene.ArSceneSession
 import com.trm.sightline.core.ar.util.bottomSheetHeightPx
 import com.trm.sightline.core.ar.util.cameraPreviewVerticalPaddingPx
 import com.trm.sightline.core.ar.util.dpToPx
 import com.trm.sightline.core.ar.util.drawMultilineText
-import com.trm.sightline.core.ar.util.isCompactHeight
+import com.trm.sightline.core.ar.util.markerClipRight
 import com.trm.sightline.core.ar.util.navigationBarsBottomInsetPx
-import com.trm.sightline.core.ar.util.screenRotation
 import com.trm.sightline.core.ar.util.spToPx
 import com.trm.sightline.core.ar.util.statusBarTopInsetPx
 import com.trm.sightline.core.common.util.formatMarkerDistance
-import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.PlaceCategory
-import com.trm.sightline.core.ui.R
 import com.trm.sightline.core.resources.icon
-import com.trm.sightline.core.ui.sideSheetWidthDp
-import java.util.Objects
+import com.trm.sightline.core.ui.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,10 +38,10 @@ class ARMarkerRenderer(private val context: Context) {
   private val markerPaddingPx: Float = context.dpToPx(MARKER_PADDING_DP)
   private val markerTitleTextSizePx: Float = context.spToPx(MARKER_TITLE_TEXT_SIZE_SP)
   private val markerDistanceTextSizePx: Float = context.spToPx(MARKER_DISTANCE_TEXT_SIZE_SP)
+  private val cornerRadiusPx: Float = context.dpToPx(MARKER_RECT_F_CORNER_RADIUS_DP)
 
-  // Minimum height must accommodate: (a) one name line + distance line + padding, and
-  // (b) the icon box — box height = markerHeight - 2×padding, so MIN_LEFT_BOX_SIZE_DP
-  // drives a larger lower bound. maxOf() picks whichever constraint is tighter.
+  // Minimum height must fit one name line plus the distance line and padding, or the
+  // square icon box (marker height minus vertical padding); maxOf picks the tighter bound.
   private val minMarkerHeightPx: Float =
     maxOf(
       markerTitleTextSizePx * LINE_HEIGHT_MULTIPLIER +
@@ -58,17 +50,11 @@ class ARMarkerRenderer(private val context: Context) {
       context.dpToPx(MIN_LEFT_BOX_SIZE_DP) + markerPaddingPx * 2,
     )
 
-  private val cameraViewHeightPx: Float =
-    context.resources.displayMetrics.heightPixels.toFloat() -
-      context.statusBarTopInsetPx -
-      context.cameraPreviewVerticalPaddingPx -
-      (if (context.isCompactHeight) context.navigationBarsBottomInsetPx
-      else context.bottomSheetHeightPx)
-
   private val layoutConfig =
     MarkerLayoutConfig(
       minMarkerHeight = minMarkerHeightPx,
-      maxMarkerHeight = maxOf(cameraViewHeightPx, minMarkerHeightPx),
+      maxMarkerHeight =
+        maxOf(context.resources.displayMetrics.heightPixels.toFloat(), minMarkerHeightPx),
       minMarkerWidth = 0f,
       maxMarkerWidth = context.resources.displayMetrics.widthPixels.toFloat(),
       targetMarkerWidth = context.dpToPx(TARGET_MARKER_WIDTH_DP),
@@ -81,44 +67,64 @@ class ARMarkerRenderer(private val context: Context) {
       topPadding = context.cameraPreviewVerticalPaddingPx,
     )
 
-  private val layoutGeometry: MarkerLayoutGeometry =
-    MarkerLayoutCalculator.calculate(
-      config = layoutConfig,
-      usableWidth = context.resources.displayMetrics.widthPixels.toFloat(),
-      usableHeight = cameraViewHeightPx,
-      topInset = context.statusBarTopInsetPx,
-    )
+  private val sceneSession = ArSceneSession(layoutConfig, cornerRadiusPx)
 
-  internal val markerHeightPx: Float = layoutGeometry.markerHeight
-  internal val markerWidthPx: Float = layoutGeometry.markerWidth
-
-  private val slotSession = MarkerSlotSession()
-
-  var povLocation: GeoLocation? = null
-    @MainThread
-    set(value) {
-      field = value
-      value?.let { reassignSlots(it) }
-    }
-
-  var currentPage: Int
-    get() = slotSession.currentPage
-    @MainThread
-    set(value) {
-      assert(value >= 0)
-      slotSession.selectPage(value)
-    }
-
-  private var lastDrawnMarkerIds = HashSet<String>()
-
-  private val _markersPagingState = MutableStateFlow(MarkersPagingState(currentPage, 0))
-  val markersPagingState: StateFlow<MarkersPagingState> = _markersPagingState.asStateFlow()
+  private val _arSceneFrame = MutableStateFlow<ArSceneFrame?>(null)
+  val arSceneFrame: StateFlow<ArSceneFrame?> = _arSceneFrame.asStateFlow()
 
   private val _drawnMarkerRectFs = MutableStateFlow<List<RoundedRectF>>(emptyList())
   val drawnMarkerRectFs: StateFlow<List<RoundedRectF>> = _drawnMarkerRectFs.asStateFlow()
 
-  var disabled: Boolean = false
-    @MainThread set
+  private var pendingVisibleIds: Set<String> = emptySet()
+  private var lastDrawnMarkerIds: Set<String> = emptySet()
+
+  internal var onSceneChanged: (() -> Unit)? = null
+
+  fun selectPage(page: Int) {
+    if (sceneSession.selectPage(page)) onSceneChanged?.invoke()
+  }
+
+  internal fun draw(input: ArSceneInput, canvas: Canvas) {
+    if (input.isObscured) return
+
+    val restoredVisibleIds = pendingVisibleIds
+    pendingVisibleIds = emptySet()
+    val frame =
+      sceneSession.evaluate(
+        if (restoredVisibleIds.isEmpty()) input
+        else input.copy(previouslyVisibleIds = restoredVisibleIds)
+      )
+    _arSceneFrame.value = frame
+
+    val drawnRectFs = mutableListOf<RoundedRectF>()
+    val renderedMarkerIds = HashSet<String>()
+    val clipRight = context.markerClipRight(canvas.width)
+    val canvasRectF = RectF(0f, 0f, clipRight, canvas.height.toFloat())
+
+    frame.placements.forEach { placement ->
+      val markerRectF = RectF(placement.left, placement.top, placement.right, placement.bottom)
+      if (!RectF.intersects(canvasRectF, markerRectF)) return@forEach
+
+      renderedMarkerIds.add(placement.id)
+      canvas.withSave {
+        clipRect(0f, 0f, clipRight, canvas.height.toFloat())
+        drawRoundRect(markerRectF, cornerRadiusPx, cornerRadiusPx, borderPaint)
+        drawMarkerContent(placement, markerRectF)
+      }
+      drawnRectFs.add(
+        RoundedRectF(
+          left = markerRectF.left,
+          top = markerRectF.top,
+          right = markerRectF.right,
+          bottom = markerRectF.bottom,
+          cornerRadius = cornerRadiusPx,
+        ),
+      )
+    }
+
+    lastDrawnMarkerIds = renderedMarkerIds
+    _drawnMarkerRectFs.value = drawnRectFs
+  }
 
   // Per-category drawable cache: each PlaceCategory's vector is inflated once and reused, so
   // per-frame drawing only sets bounds and tint.
@@ -129,11 +135,6 @@ class ARMarkerRenderer(private val context: Context) {
       ResourcesCompat.getDrawable(context.resources, category.icon.drawableResId, context.theme)
         as? VectorDrawable ?: return null
     }
-
-  private val pagedMarkers = HashMap<String, PagedMarker>()
-
-  private var lastCanvasWidth: Int = 0
-  private var lastCanvasHeight: Int = 0
 
   // ── Paints ─────────────────────────────────────────────────────────────────
 
@@ -180,7 +181,7 @@ class ARMarkerRenderer(private val context: Context) {
       }
     }
 
-  // Fill for the left icon box — mirrors Material surfaceVariant at ~18 % opacity.
+  // Fill for the left icon box, mirrors Material surfaceVariant at ~18 % opacity.
   private val surfaceBackgroundPaint: Paint by
     lazy(LazyThreadSafetyMode.NONE) {
       Paint().apply {
@@ -214,108 +215,6 @@ class ARMarkerRenderer(private val context: Context) {
       }
     }
 
-  private val ARMarker.rectF: RectF
-    get() {
-      val bounds =
-        markerRect(
-          centerX = x,
-          centerY = y,
-          widthPx = markerWidthPx,
-          heightPx = markerHeightPx,
-          cornerRadiusPx = 0f,
-        )
-      return RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
-    }
-
-  private fun reassignSlots(
-    povLocation: GeoLocation,
-    canvasWidth: Int = lastCanvasWidth,
-    canvasHeight: Int = lastCanvasHeight,
-    previouslyVisibleIds: Set<String> = lastDrawnMarkerIds,
-  ) {
-    val update =
-      slotSession.update(
-        povLocation = povLocation,
-        targets =
-          pagedMarkers.values.map { pagedMarker ->
-            MarkerSlotTarget(
-              id = pagedMarker.marker.place.id,
-              location = pagedMarker.marker.location,
-              distance = pagedMarker.marker.distance,
-            )
-          },
-        geometry = layoutGeometry,
-        screenRotation = context.screenRotation,
-        canvasWidth = canvasWidth,
-        canvasHeight = canvasHeight,
-        previouslyVisibleIds = previouslyVisibleIds,
-      )
-
-    update.slots.forEach { (id, slot) ->
-      pagedMarkers[id]?.apply {
-        bearing = slot.bearing
-        position = PagedYPosition(slot.y, slot.page)
-      }
-    }
-  }
-
-  internal fun draw(markers: List<ARMarker>, canvas: Canvas) {
-    if (disabled) return
-
-    if (canvas.width != lastCanvasWidth || canvas.height != lastCanvasHeight) {
-      lastCanvasWidth = canvas.width
-      lastCanvasHeight = canvas.height
-      povLocation?.let { reassignSlots(it, canvas.width, canvas.height) }
-    }
-
-    val drawnRectFs = mutableListOf<RoundedRectF>()
-    val renderedMarkerIds = HashSet<String>()
-
-    // Clip markers to everything left of the side sheet
-    val markerClipRight =
-      if (context.isCompactHeight) canvas.width - context.dpToPx(sideSheetWidthDp.toFloat())
-      else canvas.width.toFloat()
-
-    markers.forEach { marker ->
-      val pagedMarker = pagedMarkers[marker.place.id] ?: return@forEach
-      val position = pagedMarker.position ?: return@forEach
-
-      marker.y = position.y
-
-      if (position.page != currentPage) return@forEach
-      if (!marker.isDrawn) return@forEach
-
-      val markerRectF = marker.rectF
-      val canvasRectF = RectF(0f, 0f, markerClipRight, canvas.height.toFloat())
-      if (!RectF.intersects(canvasRectF, markerRectF)) return@forEach
-
-      renderedMarkerIds.add(marker.place.id)
-
-      val cornerRadiusPx = context.dpToPx(MARKER_RECT_F_CORNER_RADIUS_DP)
-
-      canvas.withSave {
-        clipRect(0f, 0f, markerClipRight, canvas.height.toFloat())
-        drawRoundRect(markerRectF, cornerRadiusPx, cornerRadiusPx, borderPaint)
-        drawMarkerContent(marker, markerRectF)
-      }
-
-      drawnRectFs.add(
-        RoundedRectF(
-          left = markerRectF.left,
-          top = markerRectF.top,
-          right = markerRectF.right,
-          bottom = markerRectF.bottom,
-          cornerRadius = cornerRadiusPx,
-        ),
-      )
-    }
-
-    lastDrawnMarkerIds = renderedMarkerIds
-    _markersPagingState.value =
-      MarkersPagingState(slotSession.currentPage, slotSession.totalPages - 1)
-    _drawnMarkerRectFs.value = drawnRectFs
-  }
-
   // ── Marker content drawing ─────────────────────────────────────────────────
 
   /**
@@ -331,8 +230,8 @@ class ARMarkerRenderer(private val context: Context) {
    * Left box: category vector drawable icon. Right column: name (up to 2 lines), then distance
    * (shown when vertical space permits).
    */
-  private fun Canvas.drawMarkerContent(marker: ARMarker, rectF: RectF) {
-    val cornerRadiusPx = context.dpToPx(MARKER_RECT_F_CORNER_RADIUS_DP)
+  private fun Canvas.drawMarkerContent(placement: ArScenePlacement, rectF: RectF) {
+    val markerHeightPx = rectF.height()
 
     // ── Left icon box ──────────────────────────────────────────────────────
     // Square, vertically centred. Size = inner marker height, clamped so the
@@ -348,7 +247,7 @@ class ARMarkerRenderer(private val context: Context) {
 
     // Draw the vector icon for this marker's own category, scaled to ICON_BOX_FILL_FRACTION of
     // the box. Each category's drawable is inflated once and reused.
-    val iconDrawable = iconDrawableFor(marker.place.category)
+    val iconDrawable = iconDrawableFor(placement.category)
     if (iconDrawable != null) {
       val iconDisplaySize = leftBoxSize * ICON_BOX_FILL_FRACTION
       val iconScale = iconDisplaySize / ICON_VIEWPORT_SIZE
@@ -376,7 +275,7 @@ class ARMarkerRenderer(private val context: Context) {
     val nameLineH = markerTitleTextSizePx * LINE_HEIGHT_MULTIPLIER
     val distLineH = markerDistanceTextSizePx * LINE_HEIGHT_MULTIPLIER
 
-    val displayName = marker.place.name
+    val displayName = placement.name
 
     // Allow 2 name lines if text wraps and the height budget allows it.
     val nameWraps = titleTextPaint.measureText(displayName) > textWidth
@@ -392,13 +291,13 @@ class ARMarkerRenderer(private val context: Context) {
     )
     val consumedHeight = nameLineH * maxNameLines
 
-    // Distance — drawn below the name when vertical space remains.
+    // Distance is drawn below the name when vertical space remains.
     // NAME_DISTANCE_GAP_DP adds a small breathing gap so the two labels don't feel cramped.
     val nameDistanceGapPx = context.dpToPx(NAME_DISTANCE_GAP_DP)
     if (consumedHeight + nameDistanceGapPx + distLineH <= textAreaHeight) {
       val ellipsized =
         TextUtils.ellipsize(
-          formatMarkerDistance(meters = marker.distance),
+          formatMarkerDistance(meters = placement.distanceMeters),
           distanceLabelPaint,
           textEllipsisWidth,
           TextUtils.TruncateAt.END,
@@ -418,39 +317,9 @@ class ARMarkerRenderer(private val context: Context) {
     }
 
   internal fun onRestoreInstanceState(bundle: Bundle?) {
-    lastDrawnMarkerIds =
+    pendingVisibleIds =
       bundle?.getStringArray(SavedStateKeys.LAST_DRAWN_MARKER_IDS.name)?.toHashSet() ?: return
   }
-
-  @MainThread
-  internal fun setMarkers(markers: Collection<ARMarker>) {
-    if (
-      pagedMarkers.keys.containsAll(markers.map { it.place.id }) &&
-        pagedMarkers.size == markers.size
-    ) {
-      return
-    }
-    pagedMarkers.clear()
-    markers.forEach { marker -> pagedMarkers[marker.place.id] = PagedMarker(marker) }
-    povLocation?.let { reassignSlots(it, previouslyVisibleIds = emptySet()) }
-    slotSession.selectPage(0)
-  }
-
-  internal fun isOnCurrentPage(marker: ARMarker): Boolean =
-    pagedMarkers[marker.place.id]?.position?.page == currentPage
-
-  private class PagedMarker(
-    val marker: ARMarker,
-    var position: PagedYPosition? = null,
-    var bearing: Float = 0f,
-  ) {
-    override fun equals(other: Any?): Boolean =
-      this === other || (other is PagedMarker && other.marker == marker)
-
-    override fun hashCode(): Int = Objects.hash(marker)
-  }
-
-  private data class PagedYPosition(var y: Float, var page: Int)
 
   private enum class SavedStateKeys {
     LAST_DRAWN_MARKER_IDS,

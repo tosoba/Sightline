@@ -1,10 +1,3 @@
 <resources>
     <string name="app_name">Sightline</string>
-    <string name="location_disabled_title">Location is disabled</string>
-    <string name="location_disabled_message">Device location is turned off. Enable it in Settings to use this feature.</string>
-    <string name="location_permission_required_title">Location permission required</string>
-    <string name="location_permission_permanently_denied_message">Location access was permanently denied. Open Settings to grant it.</string>
-    <string name="camera_permission_required_title">Camera permission required</string>
-    <string name="camera_permission_permanently_denied_message">Camera access was permanently denied. Open Settings to grant it.</string>
-    <string name="select_max_range">Select max range:</string>
 </resources>
