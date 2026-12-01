@@ -66,12 +66,12 @@ fun MainPager(
           onGrantPermissionClick = onCameraPermissionGrantClick,
           onCameraPreviewTouch = onCameraPreviewTouch,
         ) { renderer ->
-          val markersPagingState by renderer.markersPagingState.collectAsStateWithLifecycle()
+          val arSceneFrame by renderer.arSceneFrame.collectAsStateWithLifecycle()
           AnimatedVisibility(
             visible =
               cameraPreviewOverlayVisible &&
                 !cameraPreviewBlurred &&
-                markersPagingState.maxPage > 0,
+                (arSceneFrame?.totalPages ?: 0) > 1,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier =
@@ -92,9 +92,9 @@ fun MainPager(
                 ),
           ) {
             CameraPreviewPagePicker(
-              currentPage = markersPagingState.currentPage,
-              totalPages = markersPagingState.maxPage + 1,
-              onPageSelected = { renderer.currentPage = it },
+              currentPage = arSceneFrame?.currentPage ?: 0,
+              totalPages = arSceneFrame?.totalPages ?: 0,
+              onPageSelected = renderer::selectPage,
             )
           }
         }
