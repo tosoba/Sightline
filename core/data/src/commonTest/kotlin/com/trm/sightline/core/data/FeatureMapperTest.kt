@@ -1,6 +1,6 @@
 package com.trm.sightline.core.data
 
-import com.trm.sightline.api.photon.Feature
+import com.trm.sightline.core.data.photon.Feature
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
 import kotlin.test.Test

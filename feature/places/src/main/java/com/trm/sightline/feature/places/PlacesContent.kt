@@ -50,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trm.sightline.core.domain.places.CategoryPlacesState
@@ -61,6 +60,9 @@ import com.trm.sightline.core.model.GeoLocation
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.resources.MR
+import com.trm.sightline.core.resources.osm_attribution
+import com.trm.sightline.core.resources.my_location
+import com.trm.sightline.core.resources.back
 import com.trm.sightline.core.resources.enter_location_placeholder
 import com.trm.sightline.core.resources.icon
 import com.trm.sightline.core.resources.loading_location
@@ -161,7 +163,7 @@ fun SharedTransitionScope.PlacesContent(
               ) {
                 Icon(
                   imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                  contentDescription = stringResource(R.string.back_content_description),
+                  contentDescription = MR.strings.back.localized(),
                 )
               }
             }
@@ -178,7 +180,7 @@ fun SharedTransitionScope.PlacesContent(
             ) {
               Icon(
                 imageVector = Icons.Default.MyLocation,
-                contentDescription = stringResource(R.string.my_location_content_description),
+                contentDescription = MR.strings.my_location.localized(),
               )
             }
           }
@@ -315,7 +317,7 @@ fun SharedTransitionScope.PlacesContent(
     Spacer(modifier = Modifier.height(16.dp))
 
     Text(
-      text = stringResource(R.string.openstreetmap_attribution),
+      text = MR.strings.osm_attribution.localized(),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = alpha / 2f),
       textAlign = TextAlign.Center,

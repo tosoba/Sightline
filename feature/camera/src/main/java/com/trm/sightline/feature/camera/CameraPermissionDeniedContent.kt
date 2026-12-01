@@ -15,9 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.trm.sightline.core.resources.MR
+import com.trm.sightline.core.resources.grant_camera_permission
+import com.trm.sightline.core.resources.camera_access_denied
+import com.trm.sightline.core.ui.localized
 
 @Composable
 fun CameraPermissionDeniedContent(
@@ -34,7 +37,7 @@ fun CameraPermissionDeniedContent(
       )
 
       Text(
-        text = stringResource(R.string.camera_preview_permission_denied),
+        text = MR.strings.camera_access_denied.localized(),
         style = MaterialTheme.typography.titleMediumEmphasized,
         textAlign = TextAlign.Center,
       )
@@ -42,7 +45,7 @@ fun CameraPermissionDeniedContent(
       Spacer(modifier = Modifier.height(16.dp))
 
       Button(onClick = onGrantPermissionClick) {
-        Text(stringResource(R.string.grant_camera_permission))
+        Text(MR.strings.grant_camera_permission.localized())
       }
     }
   }

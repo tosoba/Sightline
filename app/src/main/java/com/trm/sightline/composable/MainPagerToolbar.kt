@@ -42,12 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.trm.sightline.MainPage
 import com.trm.sightline.R
 import com.trm.sightline.core.common.util.formattedLabel
 import com.trm.sightline.core.model.PlaceSearchRadius
+import com.trm.sightline.core.resources.MR
+import com.trm.sightline.core.resources.select_max_range
+import com.trm.sightline.core.ui.localized
 import com.trm.sightline.core.ui.collapsedBottomSheetContentHeightDp
 import com.trm.sightline.core.ui.collapsedBottomSheetDragHandleHeightDp
 
@@ -141,7 +143,7 @@ private fun MainPagerPlaceSearchRadiusMenu(
           TooltipDefaults.rememberTooltipPositionProvider(
             if (menuExpanded) TooltipAnchorPosition.Start else TooltipAnchorPosition.Above,
           ),
-        tooltip = { PlainTooltip { Text(text = stringResource(R.string.select_max_range)) } },
+        tooltip = { PlainTooltip { Text(text = MR.strings.select_max_range.localized()) } },
         state = rememberTooltipState(),
       ) {
         ToggleFloatingActionButton(

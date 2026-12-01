@@ -1,16 +1,18 @@
 package com.trm.sightline.core.data
 
-import com.trm.sightline.api.photon.PhotonApi
+import com.trm.sightline.core.data.photon.PhotonApi
 import com.trm.sightline.core.domain.PlacesRepository
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import io.ktor.client.HttpClient
 
 @ContributesBinding(AppScope::class)
-class PlacesNetworkRepository @Inject constructor(private val photonApi: PhotonApi) :
-  PlacesRepository {
+class PlacesNetworkRepository @Inject constructor(client: HttpClient) : PlacesRepository {
+  private val photonApi = PhotonApi(client)
+
   override suspend fun fetchPlaces(
     category: PlaceCategory,
     latitude: Double,

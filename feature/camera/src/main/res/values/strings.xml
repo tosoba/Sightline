@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="grant_camera_permission">Grant camera permission</string>
-    <string name="camera_preview_permission_denied">Camera preview is unavailable due to a denied permission.</string>
-</resources>

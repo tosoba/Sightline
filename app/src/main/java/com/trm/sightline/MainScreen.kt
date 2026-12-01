@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.trm.sightline.composable.MainPager
 import com.trm.sightline.composable.MainPagerToolbar
@@ -54,6 +53,12 @@ import com.trm.sightline.core.model.MapCameraPosition
 import com.trm.sightline.core.model.Place
 import com.trm.sightline.core.model.PlaceCategory
 import com.trm.sightline.core.resources.MR
+import com.trm.sightline.core.resources.location_disabled_title
+import com.trm.sightline.core.resources.location_disabled_message
+import com.trm.sightline.core.resources.location_access_off
+import com.trm.sightline.core.resources.enable_location_access_message
+import com.trm.sightline.core.resources.enable_camera_access_message
+import com.trm.sightline.core.resources.camera_access_denied
 import com.trm.sightline.core.resources.cancel
 import com.trm.sightline.core.resources.message
 import com.trm.sightline.core.resources.open_settings
@@ -115,8 +120,8 @@ fun SharedTransitionScope.MainScreen(
   if (showLocationDisabledDialog) {
     AlertDialog(
       onDismissRequest = { showLocationDisabledDialog = false },
-      title = { Text(stringResource(R.string.location_disabled_title)) },
-      text = { Text(stringResource(R.string.location_disabled_message)) },
+      title = { Text(MR.strings.location_disabled_title.localized()) },
+      text = { Text(MR.strings.location_disabled_message.localized()) },
       confirmButton = {
         TextButton(
           onClick = {
@@ -147,8 +152,8 @@ fun SharedTransitionScope.MainScreen(
   if (showCameraPermissionSettingsDialog) {
     AlertDialog(
       onDismissRequest = { showCameraPermissionSettingsDialog = false },
-      title = { Text(stringResource(R.string.camera_permission_required_title)) },
-      text = { Text(stringResource(R.string.camera_permission_permanently_denied_message)) },
+      title = { Text(MR.strings.camera_access_denied.localized()) },
+      text = { Text(MR.strings.enable_camera_access_message.localized()) },
       confirmButton = {
         TextButton(
           onClick = {
@@ -188,8 +193,8 @@ fun SharedTransitionScope.MainScreen(
   if (showLocationPermissionSettingsDialog) {
     AlertDialog(
       onDismissRequest = { showLocationPermissionSettingsDialog = false },
-      title = { Text(stringResource(R.string.location_permission_required_title)) },
-      text = { Text(stringResource(R.string.location_permission_permanently_denied_message)) },
+      title = { Text(MR.strings.location_access_off.localized()) },
+      text = { Text(MR.strings.enable_location_access_message.localized()) },
       confirmButton = {
         TextButton(
           onClick = {
