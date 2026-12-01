@@ -36,7 +36,7 @@ data class PlacesUiState(
 
 /**
  * Concrete, non-generic states so SKIE bridges them to exhaustive Swift enums with typed payloads.
- * Objective-C erases the type parameters of generic interfaces such as `LoadingState`.
+ * Objective-C erases the type parameters of generic interfaces.
  */
 sealed interface CategoryPlacesState {
   data object Loading : CategoryPlacesState

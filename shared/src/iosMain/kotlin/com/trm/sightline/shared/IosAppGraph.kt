@@ -5,6 +5,7 @@ import com.trm.sightline.core.data.UserPreferencesDirectory
 import com.trm.sightline.core.domain.AddressRepository
 import com.trm.sightline.core.domain.PlacesRepository
 import com.trm.sightline.core.domain.UserPreferencesRepository
+import com.trm.sightline.core.domain.places.PlacesCoordinator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -18,6 +19,8 @@ internal interface IosAppGraph {
   val locationProvider: LocationProvider
 
   val userPreferencesRepository: UserPreferencesRepository
+
+  val placesCoordinator: PlacesCoordinator
 
   @DependencyGraph.Factory
   fun interface Factory {
