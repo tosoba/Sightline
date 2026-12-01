@@ -111,7 +111,9 @@ class ARView : View {
       screenRotation = screenRotation,
       povLocation = povLocation,
       places = visiblePlaces(),
+      rotationMatrix = null,
       orientation = orientation,
+      previouslyVisibleIds = emptySet(),
       isObscured = disabled,
     )
   }

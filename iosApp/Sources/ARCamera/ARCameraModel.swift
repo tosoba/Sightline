@@ -409,6 +409,8 @@ final class ARCameraModel {
             povLocation: cameraLocation,
             places: feed.scenePlaces(live: nearby.allPlaces),
             rotationMatrix: nil,
+            orientation: nil,
+            previouslyVisibleIds: [],
             isObscured: sheetObscuresCamera
         )
     }

@@ -22,8 +22,8 @@ data class ArSceneInput(
   val screenRotation: ScreenRotation,
   val povLocation: GeoLocation?,
   val places: List<ArScenePlace>,
-  val rotationMatrix: RotationMatrix? = null,
-  val orientation: Orientation? = null,
-  val previouslyVisibleIds: Set<String> = emptySet(),
-  val isObscured: Boolean = false,
+  val rotationMatrix: RotationMatrix?,
+  val orientation: Orientation?,
+  val previouslyVisibleIds: Set<String>,
+  val isObscured: Boolean,
 )
